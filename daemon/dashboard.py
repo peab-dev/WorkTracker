@@ -318,7 +318,7 @@ def draw(stdscr):
         r += 1
 
         for info, name, sched in [
-            (agg_d, "Agg Daily  ", "daily 22:00"),
+            (agg_d, "Agg Daily  ", "22:00 + 00:10"),
             (agg_w, "Agg Weekly ", "Sun 22:30"),
             (agg_m, "Agg Monthly", "1st of month 00:30"),
         ]:

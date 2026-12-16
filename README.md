@@ -46,6 +46,11 @@ wt status
 - macOS app + activity tracking
 - Sessions, intensity, and reports
 - Daily / weekly / monthly aggregation
+
+### Project Detection
+- Combines git repos, folders, file names, window titles, URLs and calendar events
+- Projects can have areas (e.g. `Shop`, `Blog`); websites and tools count as activities, not projects
+- Optional: assign Claude and ChatGPT/Codex windows to projects from their local logs, and report agent time separately from your own work time
 - Web dashboard with day explorer, statistics, and screenshot browser
 
 ### Configure in the Browser
@@ -57,6 +62,7 @@ wt status
 - Runs entirely on your Mac
 - No black box, no fees
 - Your data stays local
+- Claude Code / Codex logs are read only if you enable it, and no prompt text is stored
 - Screenshot privacy rules: block capture per URL, project, or category
 
 ### Optional: AI Power Up
