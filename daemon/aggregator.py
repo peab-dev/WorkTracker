@@ -3,6 +3,7 @@
 
 import argparse
 import fnmatch
+import functools
 import json
 import re
 import logging
@@ -262,7 +263,7 @@ def _merge_patterns(default: dict, user: dict) -> dict:
     }
 
     # List fields: union, deduped, default first then user extras.
-    for key in ("tool_apps", "tool_app_url_hosts", "tool_app_title_suffixes"):
+    for key in ("tool_apps", "tool_app_url_hosts", "tool_app_title_suffixes", "project_roots"):
         seen: set = set()
         out: list = []
         for src in (default.get(key) or [], user.get(key) or []):
@@ -305,6 +306,9 @@ def load_patterns() -> tuple[dict[str, dict], str, dict[str, list[str]], dict]:
         as Tool-App sessions (e.g. claude.ai in Safari).
       - tool_app_title_suffixes: list of suffixes to strip from the window
         title before matching (e.g. " — Claude").
+      - project_roots: names of folders that merely contain projects
+        (e.g. WebstormProjects). Never a match themselves; the folder
+        directly below them identifies the project.
     """
     default_data: dict = {}
     if PATTERNS_DEFAULT_PATH.exists():
@@ -327,6 +331,9 @@ def load_patterns() -> tuple[dict[str, dict], str, dict[str, list[str]], dict]:
         "tool_apps": {str(a).strip().lower() for a in data.get("tool_apps", []) if a},
         "tool_app_url_hosts": {str(h).strip().lower() for h in data.get("tool_app_url_hosts", []) if h},
         "tool_app_title_suffixes": [str(s) for s in data.get("tool_app_title_suffixes", []) if s],
+        "project_roots": tuple(
+            Path(str(r)).name for r in data.get("project_roots", []) if r and Path(str(r)).name != "~"
+        ),
     }
     return (
         data.get("projects", {}),
@@ -414,6 +421,76 @@ def _strip_tool_app_suffix(title: str, suffixes: "list[str] | tuple[str, ...]") 
     return title
 
 
+_TERMINAL_APPS = ("terminal", "iterm*")
+
+
+def _is_terminal(app_name: str, app_category: str = "") -> bool:
+    """True for terminal apps, whatever category the user filed them under."""
+    if app_category == "Terminal":
+        return True
+    app_l = (app_name or "").strip().lower()
+    return any(fnmatch.fnmatch(app_l, pat) for pat in _TERMINAL_APPS)
+
+
+@functools.lru_cache(maxsize=8)
+def _project_root_regex(roots: "tuple[str, ...]") -> "re.Pattern | None":
+    if not roots:
+        return None
+    names = "|".join(re.escape(r) for r in sorted(roots, key=len, reverse=True))
+    return re.compile(
+        rf"(?:(?:~|/Users/[^/\s]+)/)?(?<![\w.-])(?:{names})(?![\w.-])(?:/([^/\s]*)(/?))?",
+        re.IGNORECASE,
+    )
+
+
+def _extract_project_folder(title: str, roots: "tuple[str, ...]") -> str:
+    """Return the folder directly below a project root mentioned in *title*.
+
+    "node ~/WebstormProjects/shop/server.js" → "shop". A file lying directly
+    in the root ("~/WebstormProjects/notes.md") is not a project folder.
+    """
+    regex = _project_root_regex(tuple(roots or ()))
+    if not regex:
+        return ""
+    for m in regex.finditer(title):
+        folder = m.group(1) or ""
+        if not folder or folder.startswith("."):
+            continue
+        if not m.group(2) and re.search(r"\.\w{1,5}$", folder):
+            continue
+        return folder
+    return ""
+
+
+def _strip_project_roots(title: str, roots: "tuple[str, ...]") -> str:
+    """Drop root folder names so e.g. *webstorm* can't match WebstormProjects."""
+    regex = _project_root_regex(tuple(roots or ()))
+    if not regex:
+        return title
+    return regex.sub(lambda m: (m.group(1) or "") + (m.group(2) or ""), title)
+
+
+def _project_for_folder(folder: str, projects: dict[str, dict]) -> tuple[str, str]:
+    """Map a project folder to (project, category).
+
+    Explicit directories/git_repos and exact names win. Title patterns only
+    count for projects that declare a directory or repo, because patterns of
+    auto-learned entries ("*manager*") are too loose to claim a folder. An
+    unknown folder is a project of its own.
+    """
+    fl = folder.lower()
+    for name, info in projects.items():
+        known = [*(info.get("directories") or []), *(info.get("git_repos") or [])]
+        if fl == name.lower() or any(fnmatch.fnmatch(fl, str(d).lower()) for d in known):
+            return name, info.get("category", "")
+    for name, info in projects.items():
+        if not (info.get("directories") or info.get("git_repos")):
+            continue
+        if any(fnmatch.fnmatch(fl, str(p).lower()) for p in info.get("patterns") or []):
+            return name, info.get("category", "")
+    return folder, "Development"
+
+
 def _is_tool_app(app_name: str, url: str, tool_ctx: dict) -> bool:
     app_l = (app_name or "").strip().lower()
     if app_l and app_l in tool_ctx.get("tool_apps", set()):
@@ -450,14 +527,16 @@ def match_project(
       2  git_branch
       3  URL repo extraction
       4  calendar event title
-      5  filename in semantic title (file_prefixes, files, fuzzy project name)
-      6  ambient parallel window titles (only when is_tool_app)
+      5  project folder in a path (~/WebstormProjects/<folder>/…)
+      6  filename in semantic title (file_prefixes, files, fuzzy project name)
       7  title patterns              (SKIPPED when is_tool_app)
       8  url patterns                (SKIPPED when is_tool_app)
       9  terminal signals
       10 IDE signals
       11 clipboard keywords
       12 single-word directory name
+      13 ambient parallel window titles (only when is_tool_app, and only
+         when every recognised window points to the same project)
       →  default
     """
     tool_ctx = tool_ctx or {}
@@ -475,6 +554,9 @@ def match_project(
     semantic_title = _strip_tool_app_suffix(
         title, tool_ctx.get("tool_app_title_suffixes", ())
     )
+    roots = tool_ctx.get("project_roots", ())
+    folder = _extract_project_folder(semantic_title, roots)
+    semantic_title = _strip_project_roots(semantic_title, roots)
     sem_lower = semantic_title.lower()
     url_lower = url.lower()
 
@@ -514,7 +596,12 @@ def match_project(
                 if fnmatch.fnmatch(cal_lower, pat.lower()):
                     return proj_name, proj_info.get("category", ""), f"calendar:{calendar_event[:40]}"
 
-    # --- Tier 5: Filename in (semantic) title ---
+    # --- Tier 5: Project folder in a path ---
+    if folder:
+        proj_name, category = _project_for_folder(folder, projects)
+        return proj_name, category, f"path_folder:{folder}"
+
+    # --- Tier 6: Filename in (semantic) title ---
     if semantic_title:
         filename = _extract_filename(semantic_title)
         if filename:
@@ -533,18 +620,6 @@ def match_project(
                 if len(pn) >= 4 and pn in fn_lower:
                     return proj_name, proj_info.get("category", ""), f"filename_fuzzy:{filename}"
 
-    # --- Tier 6: Ambient parallel window titles (only for tool-apps) ---
-    if is_tool_app and ambient_titles:
-        for amb in ambient_titles:
-            amb_str = _safe_str(amb)
-            if not amb_str:
-                continue
-            amb_lower = amb_str.lower()
-            for proj_name, proj_info in projects.items():
-                for pat in proj_info.get("patterns", []):
-                    if fnmatch.fnmatch(amb_lower, pat.lower()):
-                        return proj_name, proj_info.get("category", ""), f"ambient:{amb_str[:40]}"
-
     # --- Tier 7: Title patterns (on semantic_title) ---
     # For tool-apps the tool's own name has already been removed from the
     # YAML, so matching on the (possibly suffix-stripped) title is safe.
@@ -562,7 +637,7 @@ def match_project(
                     return proj_name, proj_info.get("category", ""), "url_pattern"
 
     # --- Tier 9: Terminal signal matching (CWD, command, files) ---
-    if app_category == "Terminal" and title:
+    if _is_terminal(app_name, app_category) and title:
         parsed = _parse_terminal_title(title)
         cwd = parsed["cwd"].lower()
         cmd = parsed["command"].lower()
@@ -605,6 +680,30 @@ def match_project(
                 for d in proj_info.get("directories", []):
                     if fnmatch.fnmatch(tc, d.lower()):
                         return proj_name, proj_info.get("category", ""), f"dir_name:{tc}"
+
+    # --- Tier 13: Ambient parallel window titles (only for tool-apps) ---
+    # Background windows are weak evidence: a dev server left running in a
+    # terminal says little about the foreground app. Use them only if all
+    # recognised windows agree.
+    if is_tool_app and ambient_titles:
+        votes: dict[str, tuple[str, str]] = {}
+        for amb in ambient_titles:
+            amb_str = _safe_str(amb)
+            if not amb_str:
+                continue
+            amb_folder = _extract_project_folder(amb_str, roots)
+            if amb_folder:
+                name, category = _project_for_folder(amb_folder, projects)
+                votes.setdefault(name, (category, amb_str))
+                continue
+            amb_lower = _strip_project_roots(amb_str, roots).lower()
+            for proj_name, proj_info in projects.items():
+                if any(fnmatch.fnmatch(amb_lower, pat.lower()) for pat in proj_info.get("patterns", [])):
+                    votes.setdefault(proj_name, (proj_info.get("category", ""), amb_str))
+                    break
+        if len(votes) == 1:
+            name, (category, amb_str) = next(iter(votes.items()))
+            return name, category, f"ambient:{amb_str[:40]}"
 
     if is_tool_app:
         return default, "", "tool_app_unresolved"
@@ -1194,7 +1293,8 @@ def inherit_projects(sessions: list[dict],
                       default_project: str = "Other",
                       sandwich_gap_sec: float = 120.0,
                       sticky_window_sec: float = 20 * 60,
-                      sticky_ratio: float = 0.5) -> list[dict]:
+                      sticky_ratio: float = 0.5,
+                      projects: "dict[str, dict] | None" = None) -> list[dict]:
     """Two-pass temporal inheritance for tool-app / Other sessions.
 
     Pass 1 — Sandwich:
@@ -1209,10 +1309,24 @@ def inherit_projects(sessions: list[dict],
       If one project covers ≥ ``sticky_ratio`` of that window's total
       duration → inherit.
 
+    With *projects* given, tool-app sessions inherit only from directly
+    matched work projects (path folder, or a project declaring directories or
+    git_repos). Websites next to a Claude session don't make it theirs, and
+    inherited guesses are not passed on.
+
     Modifies sessions in place and returns them.
     """
     if not sessions:
         return sessions
+
+    def _is_donor(cand: dict, receiver: dict) -> bool:
+        if projects is None or not (receiver.get("is_tool_app") or receiver.get("_is_tool_app")):
+            return True
+        reason = str(cand.get("match_reason", ""))
+        if reason.startswith("inherited"):
+            return False
+        info = projects.get(cand.get("project")) or {}
+        return reason.startswith("path_folder") or bool(info.get("directories") or info.get("git_repos"))
 
     def _ts(x):
         return pd.Timestamp(x)
@@ -1227,7 +1341,7 @@ def inherit_projects(sessions: list[dict],
         prev_proj = None
         j = i - 1
         while j >= 0:
-            if not _is_unresolved(sessions[j], default_project):
+            if not _is_unresolved(sessions[j], default_project) and _is_donor(sessions[j], s):
                 gap = (_ts(s["start"]) - _ts(sessions[j]["end"])).total_seconds()
                 if gap <= sandwich_gap_sec:
                     prev_proj = (sessions[j]["project"], sessions[j].get("category", ""))
@@ -1237,7 +1351,7 @@ def inherit_projects(sessions: list[dict],
         next_proj = None
         k = i + 1
         while k < len(sessions):
-            if not _is_unresolved(sessions[k], default_project):
+            if not _is_unresolved(sessions[k], default_project) and _is_donor(sessions[k], s):
                 gap = (_ts(sessions[k]["start"]) - _ts(s["end"])).total_seconds()
                 if gap <= sandwich_gap_sec:
                     next_proj = (sessions[k]["project"], sessions[k].get("category", ""))
@@ -1276,12 +1390,16 @@ def inherit_projects(sessions: list[dict],
             )
             if dur <= 0:
                 continue
+            # Other activity still counts towards the window, so a short
+            # glimpse of a project can't dominate it.
+            total_window += dur
+            if not _is_donor(cand, s):
+                continue
             proj = cand["project"]
             totals[proj] = totals.get(proj, 0.0) + dur
             cats.setdefault(proj, cand.get("category", ""))
-            total_window += dur
 
-        if total_window <= 0:
+        if total_window <= 0 or not totals:
             continue
 
         dom_proj, dom_dur = max(totals.items(), key=lambda kv: kv[1])
@@ -2215,6 +2333,54 @@ def _load_sessions_range(start: datetime, end: datetime) -> list[dict]:
 # ---------------------------------------------------------------------------
 
 
+def _load_saved_sessions(date: datetime) -> list[dict]:
+    """Sessions an earlier run already wrote for *date* ([] if none)."""
+    path = SESSIONS_DIR / f"{date.strftime('%Y-%m-%d')}.json"
+    try:
+        with open(path) as f:
+            data = json.load(f)
+    except (OSError, ValueError):
+        return []
+    return data if isinstance(data, list) else []
+
+
+def _carry_over_enrichment(sessions: list[dict], previous: list[dict]) -> int:
+    """Fill missing LLM fields from the same session of an earlier run."""
+    known = {(p.get("start"), p.get("app_name")): p for p in previous}
+    n = 0
+    for s in sessions:
+        old = known.get((s.get("start"), s.get("app_name")))
+        if not old:
+            continue
+        filled = False
+        if not s.get("topic") and old.get("topic"):
+            s["topic"] = old["topic"]
+            s["topic_long"] = old.get("topic_long", "")
+            filled = True
+        if not s.get("motivation_message") and old.get("motivation_message"):
+            s["motivation_message"] = old["motivation_message"]
+            filled = True
+        n += filled
+    return n
+
+
+def _sessions_after(sessions: list[dict], previous: list[dict]) -> list[dict]:
+    """Sessions starting after the last one of an earlier run."""
+    if not previous:
+        return sessions
+    last_end = max(pd.Timestamp(p["end"]) for p in previous)
+    return [s for s in sessions if pd.Timestamp(s["start"]) > last_end]
+
+
+def scheduled_target(now: datetime) -> datetime:
+    """Day a scheduled daily run should process.
+
+    The 22:00 run covers today so far. The run after midnight (or one that
+    launchd catches up in the morning, after sleep) completes yesterday.
+    """
+    return now - timedelta(days=1) if now.hour < 12 else now
+
+
 def run_daily(date: datetime, progress: "Progress | None" = None) -> None:
     progress = progress or Progress(enabled=False)
     log.info("Daily report for %s", date.strftime("%Y-%m-%d"))
@@ -2267,7 +2433,7 @@ def run_daily(date: datetime, progress: "Progress | None" = None) -> None:
     # Temporal inheritance: tool-app / Other sessions inherit project from neighbours
     progress.update("inherit projects", f"{len(sessions)} sessions")
     unresolved_before = sum(1 for s in sessions if _is_unresolved(s))
-    sessions = inherit_projects(sessions)
+    sessions = inherit_projects(sessions, projects=load_patterns()[0])
     unresolved_after = sum(1 for s in sessions if _is_unresolved(s))
     n_inherited = unresolved_before - unresolved_after
     log.info(
@@ -2277,6 +2443,8 @@ def run_daily(date: datetime, progress: "Progress | None" = None) -> None:
         unresolved_after,
     )
     progress.update("inherit projects", f"{n_inherited} resolved, {unresolved_after} open")
+
+    previous_sessions = _load_saved_sessions(date)
 
     # Topic extraction via local LLM (best-effort, silent on failure)
     set_count = 0
@@ -2294,6 +2462,11 @@ def run_daily(date: datetime, progress: "Progress | None" = None) -> None:
         if set_count:
             log.info("Topic LLM: enriched %d sessions with a topic", set_count)
         progress.update("topics", f"{set_count} set")
+
+        # Keep topics from an earlier run of this day when the LLM is offline now
+        carried = _carry_over_enrichment(sessions, previous_sessions)
+        if carried:
+            log.info("Kept enrichment of %d sessions from the previous run", carried)
 
         # Secondary topic-to-project assignment for unresolved sessions using
         # the topics rule in project_patterns.yaml. Must run after extract_topics.
@@ -2358,7 +2531,9 @@ def run_daily(date: datetime, progress: "Progress | None" = None) -> None:
     # Auto-suggest patterns for unmatched sessions
     progress.update("pattern suggestions")
     try:
-        suggest_patterns(sessions, date)
+        # Only sessions the previous run hasn't seen, so a second run of the
+        # same day doesn't count their time twice.
+        suggest_patterns(_sessions_after(sessions, previous_sessions), date)
     except Exception as e:
         log.warning("Pattern suggestion failed: %s", e, exc_info=True)
 
@@ -2412,6 +2587,9 @@ def suggest_patterns(sessions: list[dict], date: datetime) -> None:
     }
     if os_user:
         stopwords.add(os_user)
+    # Generic launchers say nothing about the project
+    interpreters = {"node", "npm", "npx", "pnpm", "yarn", "bun", "python3", "ruby",
+                    "sudo", "ssh", "git", "vim", "nano", "less", "tail", "login"}
 
     for s in sonstiges:
         title = _safe_str(s.get("window_title"))
@@ -2432,7 +2610,7 @@ def suggest_patterns(sessions: list[dict], date: datetime) -> None:
                 pass
 
         # 2. Terminal-specific: extract CWD and command
-        if not key and app_cat == "Terminal" and title:
+        if not key and _is_terminal(_safe_str(s.get("app_name")), app_cat) and title:
             parsed = _parse_terminal_title(title)
             cwd = parsed["cwd"].strip()
             cmd = parsed["command"].strip()
@@ -2442,7 +2620,8 @@ def suggest_patterns(sessions: list[dict], date: datetime) -> None:
             elif cmd and cmd.lower() not in ("zsh", "bash", "fish", "sh"):
                 # Extract command base name
                 cmd_base = cmd.split()[0] if cmd else ""
-                if cmd_base and cmd_base.lower() not in stopwords and len(cmd_base) > 2:
+                if (cmd_base and cmd_base.lower() not in stopwords
+                        and cmd_base.lower() not in interpreters and len(cmd_base) > 2):
                     key = cmd_base.lower()
                     extra_fields["commands"] = [cmd_base]
 
@@ -2634,6 +2813,8 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="WorkTracker Aggregator")
     parser.add_argument("--mode", choices=["daily", "weekly", "monthly"], required=True)
     parser.add_argument("--date", help="Date in YYYY-MM-DD format (default: today)", default=None)
+    parser.add_argument("--scheduled", action="store_true",
+                        help="Set by launchd: before noon, process yesterday instead of today.")
     parser.add_argument("--progress", action="store_true",
                         help="Emit live phase-based progress on stderr.")
     parser.add_argument("--tag", default="",
@@ -2642,6 +2823,8 @@ def main() -> None:
 
     if args.date:
         target = datetime.strptime(args.date, "%Y-%m-%d")
+    elif args.scheduled and args.mode == "daily":
+        target = scheduled_target(datetime.now())
     else:
         target = datetime.now()
 

@@ -19,6 +19,7 @@
 #   app_categories           — user dict extends/overrides per key
 #   tool_apps / _url_hosts   — union, deduped
 #   tool_app_title_suffixes  — union, order preserved
+#   project_roots            — union, order preserved
 #   projects                 — user dict adds/overrides per project name
 #   default_project          — user wins if set
 
@@ -80,6 +81,20 @@ tool_app_title_suffixes:
   - " - Preview"
   - " — TextEdit"
   - " - TextEdit"
+
+# Folders that only contain projects. Their own name never matches a
+# project; the folder directly below them does
+# (~/WebstormProjects/my-shop/server.js → my-shop).
+project_roots:
+  - "~/WebstormProjects"
+  - "~/IdeaProjects"
+  - "~/PycharmProjects"
+  - "~/XCodeProjects"
+  - "~/ClaudeProjects"
+  - "~/CodexProjects"
+  - "~/AirProjects"
+  - "~/Developer"
+  - "~/Projects"
 
 # No default projects — the user file starts empty and grows over time.
 projects: {}

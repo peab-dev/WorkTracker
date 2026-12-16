@@ -312,7 +312,7 @@ cmd_status() {
 
     section "Services"
     print_svc "Collector"    "$LABEL_COL"
-    print_svc "Agg Daily"    "$LABEL_AGG_D"  "daily 22:00"
+    print_svc "Agg Daily"    "$LABEL_AGG_D"  "daily 22:00 + 00:10"
     print_svc "Agg Weekly"   "$LABEL_AGG_W"  "Sun 22:30"
     print_svc "Agg Monthly"  "$LABEL_AGG_M"  "1st of month"
 

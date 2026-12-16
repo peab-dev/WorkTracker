@@ -210,7 +210,7 @@ generate_plists() {
 </plist>
 PLIST
 
-    # Daily Aggregator (22:00)
+    # Daily Aggregator (22:00, and 00:10 to complete the previous day)
     cat > "$WT_HOME/launchd/com.peab.worktracker.aggregator.daily.plist" << PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -224,14 +224,23 @@ PLIST
         <string>${DAEMON_DIR}/aggregator.py</string>
         <string>--mode</string>
         <string>daily</string>
+        <string>--scheduled</string>
     </array>
     <key>StartCalendarInterval</key>
-    <dict>
-        <key>Hour</key>
-        <integer>22</integer>
-        <key>Minute</key>
-        <integer>0</integer>
-    </dict>
+    <array>
+        <dict>
+            <key>Hour</key>
+            <integer>22</integer>
+            <key>Minute</key>
+            <integer>0</integer>
+        </dict>
+        <dict>
+            <key>Hour</key>
+            <integer>0</integer>
+            <key>Minute</key>
+            <integer>10</integer>
+        </dict>
+    </array>
     <key>StandardOutPath</key>
     <string>${LOG_DIR}/aggregator-daily-stdout.log</string>
     <key>StandardErrorPath</key>

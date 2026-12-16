@@ -10,14 +10,23 @@
         <string>/Users/peter/WorkTracker/daemon/aggregator.py</string>
         <string>--mode</string>
         <string>daily</string>
+        <string>--scheduled</string>
     </array>
     <key>StartCalendarInterval</key>
-    <dict>
-        <key>Hour</key>
-        <integer>22</integer>
-        <key>Minute</key>
-        <integer>0</integer>
-    </dict>
+    <array>
+        <dict>
+            <key>Hour</key>
+            <integer>22</integer>
+            <key>Minute</key>
+            <integer>0</integer>
+        </dict>
+        <dict>
+            <key>Hour</key>
+            <integer>0</integer>
+            <key>Minute</key>
+            <integer>10</integer>
+        </dict>
+    </array>
     <key>StandardOutPath</key>
     <string>/Users/peter/WorkTracker/logs/aggregator-daily-stdout.log</string>
     <key>StandardErrorPath</key>

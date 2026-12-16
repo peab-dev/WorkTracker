@@ -84,7 +84,7 @@ case "$1" in
         tail -f "$LOG_DIR/collector-stdout.log" "$LOG_DIR/collector-stderr.log" "$LOG_DIR/collector.log"
         ;;
     agg-daily)
-        echo "Triggering daily aggregation..."
+        echo "Triggering daily aggregation (before noon: for yesterday)..."
         launchctl start "$AGG_DAILY"
         sleep 3
         echo "Exit-Status: $(launchctl list "$AGG_DAILY" 2>/dev/null | grep LastExitStatus | awk '{print $NF}' | tr -d '";')"
