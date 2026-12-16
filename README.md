@@ -16,6 +16,7 @@ WorkTracker records what you do on your Mac every few seconds and turns it into 
 ![Version 0.3.2](https://img.shields.io/badge/version-0.3.2-d4f500)
 ![Public beta](https://img.shields.io/badge/status-public%20beta-4fc3d8)
 ![macOS](https://img.shields.io/badge/platform-macOS-5c707c)
+[![MIT License](https://img.shields.io/badge/license-MIT-5c707c)](LICENSE)
 
 ## Quick start
 
@@ -34,7 +35,7 @@ wt status
 ```
 
 > [!IMPORTANT]
-> Typed text and clipboard contents are recorded by default. Read [Privacy](#privacy) before you start.
+> Clipboard contents are recorded by default. Read [Privacy](#privacy) before you start.
 
 ## What you get
 
@@ -63,7 +64,7 @@ Everything is stored as plain files in `~/WorkTracker`. A new installation start
 | Data | Default | Setting |
 |---|---|---|
 | Active app and window titles | On | always recorded |
-| Typed text | **On** | `track_keystroke_content` |
+| Typed text | Off | `track_keystroke_content` |
 | Clipboard text | **On** | `track_clipboard_content` |
 | Browser URLs | On | `track_browser_urls` |
 | Calendar events | On | `track_calendar` |
@@ -71,7 +72,7 @@ Everything is stored as plain files in `~/WorkTracker`. A new installation start
 | Claude Code and Codex logs | Off | `agent_activity.enabled` |
 | Local AI models | Off | `topic_llm.enabled`, `motivation_llm.enabled` |
 
-Typed text can include passwords and private messages. To stop recording it, set `track_keystroke_content: false` under `collector` and run `wt restart`.
+Typed text can include passwords and private messages, so it is off in new installations. Versions up to 0.3.2 switched it on: if you installed one of them, set `track_keystroke_content: false` under `collector` and run `wt restart`.
 
 Screenshots can be blocked by app, website, project or category, and paused while you are away.
 
@@ -106,6 +107,10 @@ daemon/.venv/bin/python -m unittest discover daemon/tests
 ```
 
 Bug reports and ideas are welcome in the [issues](https://github.com/peab-dev/WorkTracker/issues).
+
+## License
+
+WorkTracker is open source under the [MIT License](LICENSE).
 
 ---
 

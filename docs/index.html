@@ -342,7 +342,7 @@ cd WorkTracker</code></pre>
   </li>
   <li>
     <h3>Choose what is recorded</h3>
-    <p>Typed text and clipboard contents are recorded by default. Read <a href="#privacy">Privacy</a> and switch off what you don&rsquo;t want.</p>
+    <p>Clipboard contents are recorded by default. Read <a href="#privacy">Privacy</a> and switch off what you don&rsquo;t want.</p>
   </li>
   <li>
     <h3>Check that it runs</h3>
@@ -359,7 +359,7 @@ wt status</code></pre>
 <table>
   <tr><th>Data</th><th>Default</th><th>Setting in <code>config.yaml</code></th></tr>
   <tr><td>Active app, window titles</td><td>On</td><td>Always recorded; <code>track_all_windows</code> adds background windows</td></tr>
-  <tr><td>Typed text</td><td><strong>On</strong></td><td><code>track_keystroke_content</code></td></tr>
+  <tr><td>Typed text</td><td>Off</td><td><code>track_keystroke_content</code></td></tr>
   <tr><td>Clipboard text</td><td><strong>On</strong></td><td><code>track_clipboard_content</code></td></tr>
   <tr><td>Browser URLs</td><td>On</td><td><code>track_browser_urls</code></td></tr>
   <tr><td>Calendar events</td><td>On</td><td><code>track_calendar</code></td></tr>
@@ -368,7 +368,7 @@ wt status</code></pre>
   <tr><td>Local AI models</td><td>Off</td><td><code>topic_llm.enabled</code>, <code>motivation_llm.enabled</code></td></tr>
 </table>
 
-<div class="callout callout-danger"><strong>Typed text can include passwords and private messages.</strong> To stop recording it, set <code>track_keystroke_content: false</code> under <code>collector</code> in <code>~/WorkTracker/daemon/config.yaml</code> and run <code>wt restart</code>. Data that was already recorded stays until you delete it.</div>
+<div class="callout callout-danger"><strong>Typed text can include passwords and private messages.</strong> It is off in new installations, but versions up to 0.3.2 switched it on. If you installed one of them, set <code>track_keystroke_content: false</code> under <code>collector</code> in <code>~/WorkTracker/daemon/config.yaml</code> and run <code>wt restart</code>. Data that was already recorded stays until you delete it.</div>
 
 <h1 id="optional">Local AI (optional)</h1>
 
@@ -708,7 +708,7 @@ wt compress --quality 60 --skip-today <span class="comment"># tighter quality, s
   <tr><td><code>track_input_counts</code></td><td><code>true</code></td><td>Count keystrokes, clicks, scrolls</td></tr>
   <tr><td><code>track_media</code></td><td><code>true</code></td><td>Detect media playback (Spotify, YouTube, &hellip;)</td></tr>
   <tr><td><code>track_all_windows</code></td><td><code>true</code></td><td>Monitor all visible windows</td></tr>
-  <tr><td><code>track_keystroke_content</code></td><td><code>true</code></td><td>Record typed text. <strong>On by default</strong> &mdash; see <a href="#privacy">Privacy</a></td></tr>
+  <tr><td><code>track_keystroke_content</code></td><td><code>false</code></td><td>Record typed text, which can include passwords &mdash; see <a href="#privacy">Privacy</a></td></tr>
   <tr><td><code>track_browser_urls</code></td><td><code>true</code></td><td>Read URLs from browser history DBs</td></tr>
   <tr><td><code>track_git</code></td><td><code>true</code></td><td>Track git commits and branches</td></tr>
   <tr><td><code>git_repos</code></td><td><code>[]</code></td><td>Repo paths to monitor</td></tr>
@@ -1124,7 +1124,7 @@ python aggregator.py --mode monthly</code></pre>
 <p>Native apps (Spotify, Apple Music, VLC, IINA, Podcasts) via their own APIs; browser tabs (YouTube, Netflix, Twitch, SoundCloud) via window-title pattern matching. Parallel media is tracked alongside work sessions and shown in the report.</p>
 
 <footer class="footer">
-  <p>WorkTracker v0.3.2, made in Austria by <a href="https://peab.at">peab.at</a>. <a href="https://github.com/peab-dev/WorkTracker">Source code on GitHub</a></p>
+  <p>WorkTracker v0.3.2, made in Austria by <a href="https://peab.at">peab.at</a>. Open source under the <a href="https://github.com/peab-dev/WorkTracker/blob/main/LICENSE">MIT License</a>, <a href="https://github.com/peab-dev/WorkTracker">code on GitHub</a>.</p>
 </footer>
 
 </main>

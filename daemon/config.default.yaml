@@ -19,8 +19,9 @@ collector:
   track_media: true
   track_all_windows: true
 
-  # Keystroke content — WARNING: Captures typed plaintext
-  track_keystroke_content: true
+  # Keystroke content — WARNING: Captures typed plaintext, which can include
+  # passwords and private messages. Off by default.
+  track_keystroke_content: false
 
   # Browser history — URLs instead of just window titles
   track_browser_urls: true
