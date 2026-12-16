@@ -95,6 +95,12 @@ aggregator:
     meeting_keywords: ["Meeting", "Call", "Standup", "Review", "Sync", "1:1"]
     deep_work_min_minutes: 45
 
+  # Read local Claude Code (~/.claude) and Codex (~/.codex) logs to find the
+  # project behind a Claude/ChatGPT window and to report agent time. Uses only
+  # timestamps, working directories and thread names, never prompt texts.
+  agent_activity:
+    enabled: false
+
   # Topic extraction via a LOCAL LLM (LM Studio / Ollama / any
   # OpenAI-compatible HTTP endpoint). Session titles, URLs and filenames
   # are sent to the endpoint. Clipboard samples are NEVER sent.

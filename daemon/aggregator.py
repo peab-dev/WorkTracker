@@ -23,6 +23,7 @@ import yaml
 from rapidfuzz.fuzz import ratio as levenshtein_ratio
 
 import categories
+from agent_activity import AgentActivity, merge_intervals, project_folder
 from web_categories import classify_url, build_web_category_tree
 from motivation_extractor import extract_motivations
 from topic_extractor import extract_topics
@@ -541,10 +542,11 @@ def _is_tool_app(app_name: str, url: str, tool_ctx: dict) -> bool:
     return False
 
 
-def match_area(info: dict, title: str, url: str, roots: "tuple[str, ...]" = ()) -> str:
+def match_area(info: dict, title: str, url: str, roots: "tuple[str, ...]" = (),
+               folder: str = "") -> str:
     """Name of the project area a window belongs to ("" if none)."""
     title, url = _safe_str(title), _safe_str(url)
-    folder = _extract_project_folder(title, roots).lower()
+    folder = (folder or _extract_project_folder(title, roots)).lower()
     cwd = _parse_terminal_title(title)["cwd"].lower()
     text = _strip_project_roots(title, roots).lower()
     for name, area in (info.get("areas") or {}).items():
@@ -969,7 +971,8 @@ def flatten_df(df: pd.DataFrame) -> pd.DataFrame:
 # ---------------------------------------------------------------------------
 
 
-def detect_sessions(df: pd.DataFrame, cfg: dict) -> list[dict]:
+def detect_sessions(df: pd.DataFrame, cfg: dict,
+                    agents: "AgentActivity | None" = None) -> list[dict]:
     """Group consecutive snapshots into sessions based on app, title similarity, and idle gap.
 
     Uses a two-tier merging strategy to reduce fragmentation:
@@ -987,6 +990,7 @@ def detect_sessions(df: pd.DataFrame, cfg: dict) -> list[dict]:
     min_snapshots = agg_cfg.get("min_session_snapshots", 2)
 
     projects, default_project, app_categories, tool_ctx = load_patterns()
+    tool_ctx["agents"] = agents
     interval = cfg.get("collector", {}).get("interval_seconds", 10)
 
     sessions: list[dict] = []
@@ -1109,22 +1113,32 @@ def _row_identity(row: pd.Series, projects: dict, default_project: str,
         ambient = []
     if not isinstance(ambient, (list, tuple)):
         ambient = []
-    proj, cat, reason = match_project(
-        title, projects, default_project,
-        url=url, app_name=app_name,
-        git_repo=git_repo_val, app_category=app_cat,
-        git_branch=git_branch_val,
-        calendar_event=cal_event_val,
-        clipboard_text=clip_text_val,
-        ambient_titles=ambient,
-        tool_ctx=tool_ctx or {},
-    )
+    agents = (tool_ctx or {}).get("agents")
+    roots = (tool_ctx or {}).get("project_roots", ())
+    folder = ""
+    if agents is not None:
+        cwd = agents.folder_for(app_name, title, row["ts"].timestamp())
+        folder = project_folder(cwd, roots) if cwd else ""
+    if folder:
+        # The agent's working directory beats anything a window title suggests
+        (proj, cat), reason = _project_for_folder(folder, projects), f"agent_cwd:{folder}"
+    else:
+        proj, cat, reason = match_project(
+            title, projects, default_project,
+            url=url, app_name=app_name,
+            git_repo=git_repo_val, app_category=app_cat,
+            git_branch=git_branch_val,
+            calendar_event=cal_event_val,
+            clipboard_text=clip_text_val,
+            ambient_titles=ambient,
+            tool_ctx=tool_ctx or {},
+        )
     info = projects.get(proj) or {}
     activity = area = ""
     if _is_activity(info):
         proj, activity = default_project, proj
     elif info.get("areas"):
-        area = match_area(info, title, url, (tool_ctx or {}).get("project_roots", ()))
+        area = match_area(info, title, url, roots, folder)
     return {
         "project": proj,
         "area": area,
@@ -1477,7 +1491,7 @@ def inherit_projects(sessions: list[dict],
         if reason.startswith("inherited"):
             return False
         info = projects.get(cand.get("project")) or {}
-        return reason.startswith("path_folder") or bool(info.get("directories") or info.get("git_repos"))
+        return reason.startswith(("path_folder", "agent_cwd")) or bool(info.get("directories") or info.get("git_repos"))
 
     def _ts(x):
         return pd.Timestamp(x)
@@ -2093,6 +2107,7 @@ def render_daily_md(date: datetime, stats: dict, comparison: list[dict]) -> str:
         lines.append("")
 
     lines += _render_activities(stats.get("activities", []), ov.get("total_active_seconds", 0))
+    lines += _render_agent_time(stats.get("agent_time", {}))
 
     # --- Topics ---
     topics_list = stats.get("topics", [])
@@ -2322,6 +2337,7 @@ def render_weekly_md(date: datetime, all_sessions: list[dict], daily_stats_list:
         )
     lines.append("")
     lines += _render_activities(_activity_rows(sdf), total_sec)
+    lines += _render_agent_time(load_agent_time(monday, sunday))
 
     # --- Weekly Topics ---
     weekly_topics = aggregate_topics(all_sessions, top_n=20, min_sec=60)
@@ -2453,6 +2469,8 @@ def render_monthly_md(date: datetime, all_sessions: list[dict]) -> str:
         lines.append(f"| {row.name} | {fmt_duration(row['total_seconds'])} | {pct_str(pct)} | {int(row['session_count'])} |")
     lines.append("")
     lines += _render_activities(_activity_rows(sdf), total_sec)
+    month_end = (date.replace(day=1) + timedelta(days=32)).replace(day=1) - timedelta(days=1)
+    lines += _render_agent_time(load_agent_time(date.replace(day=1), month_end))
 
     # --- Monthly Topics ---
     monthly_topics = aggregate_topics(all_sessions, top_n=25, min_sec=60)
@@ -2536,6 +2554,61 @@ def _load_sessions_range(start: datetime, end: datetime) -> list[dict]:
 # ---------------------------------------------------------------------------
 
 
+def load_agent_activity(date: datetime, cfg: dict) -> "AgentActivity | None":
+    """Claude Code / Codex activity of *date*, if enabled in the config."""
+    if not (cfg.get("aggregator", {}).get("agent_activity") or {}).get("enabled"):
+        return None
+    day = pd.Timestamp(date.strftime("%Y-%m-%d"), tz=TZ)
+    return AgentActivity(day.timestamp(), (day + pd.DateOffset(days=1)).timestamp())
+
+
+def agent_time_by_project(agents: "AgentActivity") -> dict[str, int]:
+    """Project → seconds in which at least one agent worked on it."""
+    projects, _, _, tool_ctx = load_patterns()
+    per_project: dict[str, list[tuple[float, float]]] = defaultdict(list)
+    for cwd, intervals in agents.agent_intervals().items():
+        folder = project_folder(cwd, tool_ctx.get("project_roots", ()))
+        if folder:
+            per_project[_project_for_folder(folder, projects)[0]] += intervals
+    totals = {p: round(sum(b - a for a, b in merge_intervals(iv))) for p, iv in per_project.items()}
+    return dict(sorted(totals.items(), key=lambda kv: -kv[1]))
+
+
+def _agent_time_path(date: datetime) -> Path:
+    return SESSIONS_DIR.parent / "agent_time" / f"{date.strftime('%Y-%m-%d')}.json"
+
+
+def save_agent_time(date: datetime, totals: dict[str, int]) -> None:
+    """Keep daily totals: the logs they come from are deleted after a while."""
+    path = _agent_time_path(date)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(totals, indent=2, ensure_ascii=False))
+
+
+def load_agent_time(start: datetime, end: datetime) -> dict[str, int]:
+    """Sum of the saved daily totals from *start* to *end* (inclusive)."""
+    total: Counter = Counter()
+    day = start
+    while day.date() <= end.date():
+        try:
+            total.update(json.loads(_agent_time_path(day).read_text()))
+        except (OSError, ValueError):
+            pass
+        day += timedelta(days=1)
+    return dict(total.most_common())
+
+
+def _render_agent_time(totals: dict[str, int]) -> list[str]:
+    rows = [(p, s) for p, s in totals.items() if s >= 60]
+    if not rows:
+        return []
+    lines = ["## Agent Time",
+             "Time Claude Code and Codex spent working, also while you did something else. "
+             "Not part of your work time.", "",
+             "| Project | Agent Time |", "|---------|------------|"]
+    return lines + [f"| {p} | {fmt_duration(s)} |" for p, s in rows] + [""]
+
+
 def _load_saved_sessions(date: datetime) -> list[dict]:
     """Sessions an earlier run already wrote for *date* ([] if none)."""
     path = SESSIONS_DIR / f"{date.strftime('%Y-%m-%d')}.json"
@@ -2615,7 +2688,8 @@ def run_daily(date: datetime, progress: "Progress | None" = None) -> None:
 
     # Detect sessions
     progress.update("detecting sessions")
-    sessions = detect_sessions(df, cfg)
+    agents = load_agent_activity(date, cfg)
+    sessions = detect_sessions(df, cfg, agents)
     progress.update("detecting sessions", f"{len(sessions)} raw sessions")
 
     # ── Clip midnight-carryover sessions to target date ──────────────
@@ -2712,6 +2786,10 @@ def run_daily(date: datetime, progress: "Progress | None" = None) -> None:
     except Exception as e:
         log.error("Error in statistics calculation: %s", e, exc_info=True)
         stats = {"overview": {}, "projects": [], "apps": [], "timeline": sessions}
+
+    stats["agent_time"] = agent_time_by_project(agents) if agents else {}
+    if agents:
+        save_agent_time(date, stats["agent_time"])
 
     # Comparison with previous day
     prev_date = date - timedelta(days=1)
