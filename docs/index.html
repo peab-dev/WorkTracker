@@ -2,459 +2,244 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>WorkTracker Docs</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WorkTracker documentation</title>
+<meta name="description" content="WorkTracker records what you do on your Mac and turns it into daily, weekly and monthly reports by project. Installation, commands, configuration and privacy.">
+<meta property="og:title" content="WorkTracker documentation">
+<meta property="og:description" content="Automatic time tracking for macOS that runs on your own Mac.">
+<meta property="og:type" content="website">
+<link rel="canonical" href="https://peab.at/work-tracker/docs/index.html">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2311191f'/%3E%3Cpath fill='%23d4f500' d='M5 9h9v9H5zM20 9h7v9h-7z'/%3E%3Cpath fill='%234fc3d8' d='M10 21h14v4H10z'/%3E%3C/svg%3E">
+<script>
+  try { const t = localStorage.getItem('wt-docs-theme'); if (t) document.documentElement.dataset.theme = t; } catch (e) { /* private mode */ }
+</script>
 <style>
   :root {
-    --bg: #0c1116;
-    --bg2: #141a20;
-    --bg3: #1b222a;
-    --border: #2b3642;
-    --text: #cfd7e0;
-    --text2: #8a95a3;
-    --cyan: #4fc3d8;
-    --green: #6fe28a;
+    color-scheme: light dark;
+    --ground: light-dark(#f4f7f6, #11191f);
+    --surface: light-dark(#ffffff, #18222a);
+    --sunken: light-dark(#e8eeec, #1e2a33);
+    --line: light-dark(#d2dcd9, #2c3b46);
+    --text: light-dark(#1b2a31, #d3dde2);
+    --muted: light-dark(#51636c, #93a5af);
+    --strong: light-dark(#0b161b, #f3f8fa);
+    --link: light-dark(#0a6478, #74d3e6);
     --acid: #d4f500;
-    --orange: #ff5a1f;
-    --red: #ff4d4f;
-    --purple: #b392ff;
-    --white: #f4f8ff;
-    --code-bg: #0c1116;
+    --on-acid: #11191f;
+    --danger: light-dark(#c32a2d, #ff7c7e);
+    --p-shop: light-dark(#a9c400, #d4f500);
+    --p-app: light-dark(#1c9ab3, #4fc3d8);
+    --p-side: light-dark(#7e57d8, #b392ff);
+    --p-none: light-dark(#9fb0b8, #5c707c);
+    --sans: -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", Roboto, sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    --bar: 60px;
+    --side: 272px;
   }
+  :root[data-theme="light"] { color-scheme: light; }
+  :root[data-theme="dark"] { color-scheme: dark; }
 
-  * { margin: 0; padding: 0; box-sizing: border-box; }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; scroll-padding-top: calc(var(--bar) + 24px); -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--ground); color: var(--text); font: 16px/1.65 var(--sans); }
+  a { color: var(--link); text-underline-offset: 3px; text-decoration-thickness: 1px; }
+  a:hover { text-decoration-thickness: 2px; }
+  :focus-visible { outline: 3px solid var(--link); outline-offset: 2px; border-radius: 4px; }
+  .skip { position: absolute; left: -999px; }
+  .skip:focus { left: 12px; top: 12px; z-index: 50; background: var(--acid); color: var(--on-acid); padding: 8px 14px; }
 
-  html { scroll-behavior: smooth; scroll-padding-top: 80px; }
+  /* Top bar */
+  .topbar {
+    position: fixed; inset: 0 0 auto; height: var(--bar); z-index: 20;
+    display: flex; align-items: center; gap: 20px; padding: 0 24px;
+    background: var(--surface); border-bottom: 1px solid var(--line);
+  }
+  .logo { font: 700 18px/1 var(--mono); color: var(--strong); text-decoration: none; white-space: nowrap; }
+  .colon { color: #ff4d4f; animation: tick 2s steps(1) infinite; }
+  @keyframes tick { 50% { opacity: .25; } }
+  .version { font-size: 14px; color: var(--muted); white-space: nowrap; }
+  .topbar nav { margin-left: auto; display: flex; gap: 22px; }
+  .topbar nav a { color: var(--text); text-decoration: none; font-size: 15px; }
+  .topbar nav a:hover { color: var(--link); }
+  .topbar button {
+    font: 500 14px/1 var(--sans); color: var(--text); background: none; cursor: pointer;
+    border: 1px solid var(--line); border-radius: 6px; padding: 9px 12px; white-space: nowrap;
+  }
+  .topbar button:hover { border-color: var(--muted); }
+  #menu-toggle { display: none; }
 
-  body {
-    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
-    background: var(--bg);
-    color: var(--text);
-    line-height: 1.6;
-    font-size: 16px;
-  }
-
-  /* ── Top Nav ── */
-  .topnav {
-    position: fixed; top: 0; left: 0; right: 0;
-    height: 64px;
-    background: var(--bg2);
-    border-bottom: 1px solid var(--border);
-    display: flex; align-items: center;
-    padding: 0 24px;
-    z-index: 100;
-    backdrop-filter: blur(12px);
-  }
-  .topnav .logo {
-    font-size: 24px; font-weight: 200;
-    color: var(--acid);
-    letter-spacing: 1px;
-    display: flex; align-items: center; gap: 3px;
-    text-decoration: none;
-    font-family: 'SF Mono', 'Fira Code', monospace;
-  }
-  .topnav .logo .dot { color: var(--red); font-size: 14px; }
-  .topnav .beta {
-    font-size: 13px; font-weight: 400;
-    letter-spacing: .4px;
-    text-transform: uppercase;
-    color: var(--white);
-    border: 1px solid darkslategrey;
-    background: darkslategrey;
-    padding: 2px 8px 1px;
-    opacity: 0.55;
-    margin-left: 8px;
-  }
-  .topnav .version {
-    font-size: 13px; font-weight: 400;
-    background: darkslategrey; color: var(--acid);
-    padding: 2px 8px 1px;
-    margin-left: 6px;
-    opacity: 0.86;
-    border: 1px solid darkslategrey;
-  }
-  .topnav-links {
-    margin-left: auto; display: flex; gap: 24px;
-  }
-  .topnav-links a {
-    color: var(--text2); text-decoration: none; font-size: 14px;
-    transition: color .15s;
-  }
-  .topnav-links a:hover { color: var(--white); }
-
-  /* ── Layout ── */
-  .wrapper {
-    display: flex; margin-top: 64px;
-  }
-
-  /* ── Sidebar ── */
+  /* Sidebar */
   .sidebar {
-    position: fixed; top: 64px; left: 0; bottom: 0;
-    width: 260px;
-    background: var(--bg2);
-    border-right: 1px solid var(--border);
-    overflow-y: auto;
-    padding: 20px 0;
+    position: fixed; top: var(--bar); bottom: 0; left: 0; width: var(--side); z-index: 10;
+    display: flex; flex-direction: column; padding: 20px 0 0;
+    background: var(--ground); border-right: 1px solid var(--line);
   }
-  .sidebar h3 {
-    font-size: 11px; font-weight: 600;
-    text-transform: uppercase; letter-spacing: 1.2px;
-    color: var(--text); padding: 8px 20px 4px;
+  .sidebar input {
+    margin: 0 14px 4px; font: 15px/1.3 var(--sans); color: var(--text); background: var(--surface);
+    border: 1px solid var(--line); border-radius: 6px; padding: 9px 12px;
   }
-  .sidebar a {
-    display: block; padding: 6px 20px;
-    color: var(--text2); text-decoration: none;
-    font-size: 14px; transition: all .12s;
-    border-left: 6px solid transparent;
-  }
-  .sidebar a:hover {
-    color: var(--white); background: var(--bg3);
-    border-left-color: var(--acid);
-  }
-  .sidebar a.active {
-    color: var(--white); background: var(--bg3);
-    border-left-color: var(--acid);
-  }
+  .sidebar nav { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 14px 40px; }
+  .sidebar nav[hidden] { display: none; }
+  .sidebar input::placeholder { color: var(--muted); opacity: 1; }
+  .sidebar h2 { font-size: 14px; font-weight: 650; color: var(--strong); margin: 20px 0 4px; padding: 0 10px; }
+  .sidebar a { display: block; padding: 5px 10px; font-size: 15px; line-height: 1.45; color: var(--muted); text-decoration: none; border-radius: 5px; }
+  .sidebar a:hover { color: var(--strong); background: var(--sunken); }
+  .sidebar a.active { color: var(--on-acid); background: var(--acid); font-weight: 550; }
+  #results a { overflow-wrap: anywhere; color: var(--strong); }
+  #results small { display: block; color: var(--muted); font-size: 13px; }
+  #results p { padding: 0 10px; color: var(--muted); font-size: 15px; }
 
-  /* ── Main Content ── */
-  .content {
-    margin-left: 260px;
-    padding: 40px 48px 80px;
-    max-width: 900px;
-    min-height: 100vh;
+  /* Content */
+  .content { margin: var(--bar) 0 0 var(--side); padding: 56px clamp(20px, 5vw, 72px) 80px; }
+  .content > * { max-width: 820px; }
+  .content > .hero { max-width: 1060px; }
+  h1, h2, h3, h4 { color: var(--strong); text-wrap: balance; }
+  .hero h1 {
+    font-size: clamp(36px, 5.6vw, 68px); line-height: 1.02; letter-spacing: -.025em;
+    font-weight: 750; font-stretch: expanded; margin: 0 0 20px; max-width: 14ch;
   }
+  .hero .lead { font-size: 20px; line-height: 1.5; max-width: 58ch; margin: 0 0 40px; }
+  .content > h1 { font-size: 32px; line-height: 1.2; letter-spacing: -.015em; font-weight: 720; margin: 88px 0 14px; }
+  .content > h2 { font-size: 22px; line-height: 1.3; font-weight: 680; margin: 48px 0 10px; }
+  .content > h3 { font-size: 17px; font-weight: 650; margin: 32px 0 8px; }
+  p { margin: 10px 0; max-width: 72ch; text-wrap: pretty; }
+  ul, ol { margin: 12px 0; padding-left: 24px; max-width: 72ch; }
+  li { margin: 6px 0; }
+  li::marker { color: var(--muted); }
+  .note { color: var(--muted); font-size: 15px; }
+  .anchor { margin-left: 8px; color: var(--muted); text-decoration: none; font-weight: 400; opacity: 0; }
+  :is(h1, h2, h3):hover > .anchor, .anchor:focus-visible { opacity: 1; }
 
-  /* ── Hero ── */
-  .hero {
-    text-align: center;
-    padding-bottom: 40px;
-    border-bottom: 1px solid var(--border);
-    margin-bottom: 48px;
-  }
-  .hero-logo {
-    font-family: 'SF Mono', 'Fira Code', monospace;
-    font-size: 2.66em; font-weight: 700;
-    color: var(--acid);
-    letter-spacing: 2px;
-  }
-  .colon {
-    color: var(--red);
-    animation: colonPulse 1s ease-in-out infinite;
-    opacity: 0.85;
-  }
-  .hero p {
-    color: var(--white); font-size: 22px;
-    margin-top: 12px;
-  }
-  .hero .badges {
-    margin-top: 20px; display: flex;
-    justify-content: center; gap: 12px; flex-wrap: wrap;
-  }
-  .badge {
-    display: inline-block;
-    padding: 4px 12px;
-    border-radius: 14px;
-    font-size: 12px; font-weight: 600;
-    border: 1px solid;
-    color: var(--text2);
-    opacity: 0.9;
-  }
-  .badge-light { color: var(--white); border-color: #23492a; background: #0d1f12; }
+  /* The day strip */
+  .day { margin: 0 0 40px; }
+  .readout { display: grid; grid-template-columns: auto 1fr; gap: 4px 18px; align-items: baseline; min-height: 64px; margin-bottom: 14px; }
+  .readout time { font: 600 30px/1.1 var(--mono); color: var(--strong); font-variant-numeric: tabular-nums; }
+  .readout span { font-size: 18px; color: var(--strong); }
+  .readout span + span { grid-column: 2; font-size: 16px; color: var(--muted); }
+  .lanes { position: relative; display: grid; gap: 5px; }
+  .lane { position: relative; height: 64px; background: var(--sunken); border-radius: 4px; overflow: hidden; }
+  .lane.agents { height: 22px; }
+  .lane i { position: absolute; top: 0; bottom: 0; }
+  .shop { background: var(--p-shop); } .app { background: var(--p-app); }
+  .side { background: var(--p-side); } .none { background: var(--p-none); }
+  .cursor { position: absolute; top: -6px; bottom: -6px; width: 2px; margin-left: -1px; background: var(--strong); pointer-events: none; }
+  .day input[type="range"] { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; touch-action: pan-y; }
+  .lanes:focus-within { outline: 3px solid var(--link); outline-offset: 6px; border-radius: 4px; }
+  .hours { position: relative; height: 24px; margin-top: 8px; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .hours b { position: absolute; transform: translateX(-50%); font-weight: 400; }
+  .hours b:first-child { transform: none; } .hours b:last-child { transform: translateX(-100%); }
+  .day table { margin: 18px 0 8px; max-width: 560px; }
+  .day td:first-child::before { content: ""; display: inline-block; width: 12px; height: 12px; border-radius: 2px; margin-right: 10px; background: var(--c); }
+  .day td + td, .day th + th { text-align: right; font-variant-numeric: tabular-nums; }
 
-  /* ── Typography ── */
-  h1 {
-    font-size: 28px; font-weight: 700;
-    color: var(--white);
-    margin: 48px 0 16px;
-    padding-bottom: 8px;
-    border-bottom: 1px solid var(--border);
-  }
-  h1:first-of-type { margin-top: 0; }
+  /* Code */
+  code { font: .875em/1.5 var(--mono); background: var(--sunken); color: var(--strong); padding: 2px 5px; border-radius: 4px; overflow-wrap: break-word; }
+  pre { position: relative; margin: 14px 0 20px; padding: 16px 96px 16px 18px; background: #17222a; border-radius: 6px; line-height: 1.6; }
+  pre code { background: none; padding: 0; color: #e3ecef; font-size: 14px; white-space: pre; display: block; overflow-x: auto; }
+  pre .comment { color: #94a7b1; }
+  .copy { position: absolute; top: 10px; right: 10px; font: 500 13px/1 var(--sans); color: #e3ecef; background: #2b3a45; border: 0; border-radius: 5px; padding: 8px 10px; cursor: pointer; }
+  .copy:hover { background: #3a4d5a; }
 
-  h2 {
-    font-size: 20px; font-weight: 600;
-    color: var(--white); margin: 32px 0 12px;
-  }
+  /* Tables */
+  .scroll { overflow-x: auto; margin: 16px 0 24px; }
+  .scroll table { margin: 0; }
+  table { width: 100%; border-collapse: collapse; font-size: 15px; line-height: 1.5; margin: 16px 0 24px; }
+  th { text-align: left; font-weight: 600; color: var(--muted); padding: 8px 20px 8px 0; border-bottom: 2px solid var(--line); }
+  td { padding: 10px 20px 10px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th:last-child, td:last-child { padding-right: 0; }
+  td:first-child code { white-space: nowrap; }
+  .flash > td { animation: flash 2.4s ease-out; }
+  @keyframes flash { from { background: color-mix(in srgb, var(--acid) 55%, transparent); } }
+  .flash > td:first-child { box-shadow: -4px 0 0 var(--acid); }
 
-  h3 {
-    font-size: 16px; font-weight: 600;
-    color: var(--white); margin: 24px 0 8px;
-  }
+  /* Notes that matter */
+  .callout { margin: 18px 0; padding: 14px 18px; background: var(--sunken); border-radius: 6px; }
+  .callout strong { color: var(--strong); }
+  .callout-danger > strong:first-child { color: var(--danger); }
 
-  p { margin: 8px 0; }
+  /* Install steps */
+  .steps { list-style: none; counter-reset: step; padding: 0; max-width: 820px; }
+  .steps > li { counter-increment: step; position: relative; padding: 0 0 20px 56px; margin: 0; }
+  .steps > li::before {
+    content: counter(step); position: absolute; left: 0; top: 0; width: 34px; height: 34px;
+    display: grid; place-items: center; font-weight: 700; background: var(--acid); color: var(--on-acid); border-radius: 50%;
+  }
+  .steps h3 { font-size: 18px; margin: 0 0 6px; line-height: 34px; }
 
-  a { color: var(--text2); }
+  /* Pipeline */
+  .pipeline { list-style: none; padding: 0; margin: 20px 0; max-width: 820px; }
+  .pipeline li { display: grid; grid-template-columns: 130px 1fr; gap: 4px 20px; padding: 14px 0 14px 22px; margin: 0; border-left: 4px solid var(--line); position: relative; }
+  .pipeline li::before { content: ""; position: absolute; left: -9px; top: 21px; width: 14px; height: 14px; border-radius: 50%; background: var(--acid); border: 2px solid var(--on-acid); }
+  .pipeline strong { color: var(--strong); }
+  .pipeline code { display: inline-block; }
 
-  /* ── Code ── */
-  code {
-    font-family: 'SF Mono', 'Fira Code', monospace;
-    font-size: 13px;
-    background: var(--bg3);
-    padding: 2px 6px;
-    border-radius: 4px;
-    color: var(--acid);
-  }
-  code.inline-code {
-    cursor: pointer;
-    position: relative;
-    padding-right: 24px;
-  }
-  code.inline-code .copy-inline-btn {
-    position: absolute;
-    right: 4px; top: 45%;
-    transform: translateY(-50%);
-    width: 16px; height: 16px;
-    display: inline-flex; align-items: center; justify-content: center;
-    border: none;
-    background: transparent;
-    color: var(--text2);
-    opacity: 0.66;
-    transition: opacity .12s, color .12s, border-color .12s;
-    cursor: pointer;
-  }
-  code.inline-code:hover .copy-inline-btn {
-    opacity: 0.86;
-  }
+  .tree { font: 13.5px/1.75 var(--mono); white-space: pre; overflow-x: auto; background: var(--sunken); border-radius: 6px; padding: 18px 20px; margin: 16px 0; }
+  .tree .dir { color: var(--strong); font-weight: 700; }
+  .tree .desc { color: var(--muted); }
 
-  pre {
-    background: var(--bg3);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 16px 20px;
-    overflow-x: auto;
-    margin: 12px 0 16px;
-    line-height: 1.5;
-    position: relative;
-    cursor: pointer;
-  }
-  pre code {
-    background: none; padding: 0;
-    color: var(--acid); font-size: 13px;
-  }
-  .copy-btn {
-    position: absolute;
-    top: 10px; right: 10px;
-    width: 28px; height: 28px;
-    display: inline-flex; align-items: center; justify-content: center;
-    border: 1px solid var(--border);
-    background: var(--bg2);
-    color: var(--text2);
-    border-radius: 6px;
-    opacity: 0.7;
-    transition: opacity .12s, color .12s, border-color .12s;
-    cursor: pointer;
-  }
-  pre:hover .copy-btn { opacity: 1; color: var(--white); border-color: #3a4552; }
+  .footer { margin-top: 88px; padding-top: 20px; border-top: 1px solid var(--line); color: var(--muted); font-size: 15px; }
 
-  .copy-toast {
-    position: fixed;
-    left: 0; top: 0;
-    background: #0d2a16;
-    border: 1px solid #1f5a2f;
-    color: #9af29a;
-    padding: 8px 12px;
-    border-radius: 8px;
-    font-size: 12px;
-    opacity: 0;
-    transform: translateY(8px);
-    transition: opacity .2s, transform .2s;
-    pointer-events: none;
-    z-index: 200;
+  @media (max-width: 900px) {
+    #menu-toggle { display: block; }
+    .topbar { padding: 0 16px; gap: 12px; }
+    .topbar nav { display: none; }
+    .version { display: none; }
+    #theme-toggle { margin-left: auto; }
+    .sidebar { display: none; width: 100%; border: 0; }
+    .menu-open .sidebar { display: flex; }
+    .menu-open { overflow: hidden; }
+    .content { margin-left: 0; padding-top: 36px; }
+    .hero .lead { font-size: 18px; }
+    .lane { height: 52px; }
+    .pipeline li { grid-template-columns: 1fr; }
+    .scroll thead, .scroll tr:has(> th) { display: none; }
+    .scroll table, .scroll tbody, .scroll tr, .scroll td { display: block; }
+    .scroll tr { padding: 12px 0; border-bottom: 1px solid var(--line); }
+    .scroll td { padding: 2px 0; border: 0; }
+    .scroll td:first-child code { white-space: normal; overflow-wrap: anywhere; }
+    .scroll td[data-label]::before { content: attr(data-label) ": "; color: var(--muted); }
+    .steps > li { padding-left: 0; }
+    .steps h3 { padding-left: 48px; }
+    .hours b:nth-child(even) { display: none; }
   }
-  .copy-toast.show { opacity: 0.85; transform: translateY(0); }
-
-  @keyframes colonPulse {
-    0%, 100% { opacity: 0.35; }
-    50% { opacity: 1; }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    .colon, .flash > td { animation: none; }
   }
-
-  /* ── Tables ── */
-  table {
-    width: 100%;
-    border-collapse: collapse;
-    margin: 12px 0 20px;
-    font-size: 14px;
-  }
-  th {
-    text-align: left; padding: 10px 14px;
-    background: var(--bg3); color: var(--white);
-    font-weight: 600; font-size: 12px;
-    text-transform: uppercase; letter-spacing: .6px;
-    border-bottom: 2px solid var(--border);
-  }
-  td {
-    padding: 8px 14px;
-    border-bottom: 1px solid var(--border);
-    vertical-align: top;
-  }
-  tr:hover td { background: var(--bg2); }
-
-  /* ── Callout ── */
-  .callout {
-    border-left: 3px solid;
-    padding: 12px 16px;
-    border-radius: 0 6px 6px 0;
-    margin: 16px 0;
-    font-size: 14px;
-  }
-  .callout-info { border-color: var(--acid); background: #1c220010; }
-  .callout-warn { border-color: var(--acid); background: #1c220010; }
-  .callout-danger { border-color: var(--red); background: #26060610; }
-  .callout strong { color: var(--white); }
-
-  /* ── Steps ── */
-  .step {
-    display: flex; gap: 16px; margin: 16px 0;
-  }
-  .step-num {
-    width: 35px; height: 35px; min-width: 28px;
-    border-radius: 50%;
-    background: var(--acid);
-    color: var(--bg);
-    font-weight: 700; font-size: 18px;
-    display: flex; align-items: center; justify-content: center;
-    opacity: 0.92;
-  }
-  .step-body { flex: 1; }
-  .step-body h4 {
-    color: var(--white); font-size: 15px;
-    margin-bottom: 4px;
-  }
-  .step-body p { font-size: 14px; color: var(--text2); }
-
-  /* ── File tree ── */
-  .tree {
-    font-family: 'SF Mono', 'Fira Code', monospace;
-    font-size: 13px; line-height: 1.7;
-    background: var(--code-bg);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 16px 20px;
-    margin: 12px 0;
-    white-space: pre;
-    overflow-x: auto;
-  }
-  .tree .dir { color: var(--acid); font-weight: 600; }
-  .tree .file { color: var(--text); }
-  .tree .desc { color: var(--text2); }
-
-  /* ── Data flow diagram ── */
-  .diagram {
-    font-family: 'SF Mono', 'Fira Code', monospace;
-    font-size: 13px; line-height: 1.6;
-    background: var(--bg3);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 20px 24px;
-    margin: 16px 0;
-    text-align: center;
-    overflow-x: auto;
-    white-space: pre;
-  }
-
-  /* ── Responsive ── */
-  @media (max-width: 860px) {
-    .sidebar { display: none; }
-    .content { margin-left: 0; padding: 24px 20px 60px; }
-    .topnav-links { gap: 14px; }
-    .hero-logo { font-size: 24px; }
-  }
-
-  /* ── Footer ── */
-  .footer {
-    margin-top: 60px;
-    padding: 24px 0;
-    border-top: 1px solid var(--border);
-    text-align: center;
-    color: var(--text2);
-    font-size: 13px;
-  }
-  .footer a { color: var(--acid); text-decoration: none; opacity: 0.86; }
-  .footer a:hover { opacity: 1; }
-
-  .gradient-box {
-    position: relative;
-    border-radius: 12px;
-    padding: 2px;
-    margin: 24px 0;
-    background: linear-gradient(135deg, #ff6b9d, #c084fc, #67c8ff, #22d3c4);
-    background-size: 300% 300%;
-    animation: gradientShift 6s ease infinite;
-  }
-  .gradient-box-inner {
-    background: var(--bg2);
-    border-radius: 10px;
-    padding: 18px 22px;
-  }
-  .gradient-box-inner .label {
-    font-size: 20px;
-    font-weight: 800;
-    text-transform: uppercase;
-    letter-spacing: 2px;
-    background: linear-gradient(90deg, #ff6b9d, #c084fc, #67c8ff, #22d3c4);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    background-clip: text;
-    margin-bottom: 12px;
-  }
-  .gradient-box-inner p {
-    color: var(--text);
-    font-size: 14px;
-    margin: 0;
-  }
-  @keyframes gradientShift {
-    0% { background-position: 0% 50%; }
-    50% { background-position: 100% 50%; }
-    100% { background-position: 0% 50%; }
-  }
-  /* Highlight a config-value row when reached via #cfg-<path> from the
-     config editor. The matched <tr> gets .cfg-flash for a few seconds. */
-  tr.cfg-flash > td {
-    background: rgba(212, 245, 0, .14);
-    box-shadow: inset 3px 0 0 var(--acid);
-    animation: cfgFlash 2.4s ease-out 1;
-  }
-  tr.cfg-flash > td:first-child code {
-    color: var(--acid);
-  }
-  @keyframes cfgFlash {
-    0%   { background: rgba(212, 245, 0, .42); }
-    100% { background: rgba(212, 245, 0, .14); }
-  }
-  html { scroll-behavior: smooth; }
+  @media print { .topbar, .sidebar, .copy { display: none; } .content { margin: 0; } }
 </style>
 </head>
 <body>
+<a class="skip" href="#quickstart">Skip to content</a>
 
-<!-- ═══════════ TOP NAV ═══════════ -->
-<nav class="topnav">
-  <a class="logo" href="index.html">
-    WORK<span class="colon">:</span>TRACKER
-    <span class="version">v0.3.2</span>
-    <span class="beta">public beta</span>
-  </a>
-  <div class="topnav-links">
-    <a href="#quickstart">Quick Start</a>
+<header class="topbar">
+  <button type="button" id="menu-toggle" aria-expanded="false" aria-controls="sidebar">Menu</button>
+  <a class="logo" href="#about" aria-label="WorkTracker">WORK<span class="colon">:</span>TRACKER</a>
+  <span class="version">v0.3.2, public beta</span>
+  <nav aria-label="Main">
+    <a href="#quickstart">Quick start</a>
     <a href="#commands">Commands</a>
-    <a href="#config">Config</a>
-    <a href="#how-it-works">How It Works</a>
-  </div>
-</nav>
+    <a href="#config">Configuration</a>
+    <a href="https://github.com/peab-dev/WorkTracker">GitHub</a>
+  </nav>
+  <button type="button" id="theme-toggle">Dark mode</button>
+</header>
 
-<div class="wrapper">
-
-<!-- ═══════════ SIDEBAR ═══════════ -->
-<aside class="sidebar">
-  <a href="index.html">About</a>
-  <h3>Getting Started</h3>
-  <a href="#quickstart">Quick Start</a>
-  <a href="#optional">Optional Power Up</a>
+<aside class="sidebar" id="sidebar">
+  <input type="search" id="search" placeholder="Search (press /)" aria-label="Search the documentation" autocomplete="off">
+  <nav id="results" aria-label="Search results" aria-live="polite" hidden></nav>
+  <nav id="toc" aria-label="Contents">
+  <h2>Getting started</h2>
+  <a href="#quickstart">Quick start</a>
+  <a href="#privacy">Privacy</a>
+  <a href="#optional">Local AI (optional)</a>
   <a href="#requirements">Requirements</a>
   <a href="#install">Installation</a>
   <a href="#permissions">Permissions</a>
+  <a href="#updating">Updating</a>
   <a href="#uninstall">Uninstall</a>
 
-  <h3>Usage</h3>
+  <h2>Usage</h2>
   <a href="#commands">CLI Commands</a>
   <a href="#aliases">Shell Aliases</a>
   <a href="#dashboards">Dashboards</a>
@@ -467,7 +252,7 @@
   <a href="#enrichment">Topic &amp; Motivation</a>
   <a href="#maintenance">Maintenance</a>
 
-  <h3>Configuration</h3>
+  <h2>Configuration</h2>
   <a href="#config">Overview</a>
   <a href="#config-collector">Collector</a>
   <a href="#config-aggregator">Aggregator</a>
@@ -478,12 +263,12 @@
   <a href="#web-categories">Web Categories</a>
   <a href="#categories-pool">Categories Pool</a>
 
-  <h3>Architecture</h3>
+  <h2>Architecture</h2>
   <a href="#how-it-works">How It Works</a>
   <a href="#directory">Directory Structure</a>
   <a href="#services">Launchd Services</a>
 
-  <h3>Deep Dive</h3>
+  <h2>Deep Dive</h2>
   <a href="#collector-detail">Collector</a>
   <a href="#aggregator-detail">Aggregator</a>
   <a href="#sessions">Session Detection</a>
@@ -491,101 +276,104 @@
   <a href="#pattern-learning">Pattern Learning</a>
   <a href="#interactive-review">Interactive Review</a>
   <a href="#special-features">Special Features</a>
+  </nav>
 </aside>
 
-<!-- ═══════════ CONTENT ═══════════ -->
 <main class="content">
 
-<!-- Hero -->
-<div class="hero">
-  <div class="hero-logo">WORK<span class="colon">:</span>TRACKER</div>
-  <p>Track every Mac activity &ndash; automatically.<br>
-See how you actually work, in detail.<br>
-100% open source, privacy-first.<br>
-Runs locally, fully transparent.<br>
-No black-box, no fees.<br>
-Made with &lt;3 in Austria.<br></p>
-  <div class="badges">
-    <span class="badge badge-light">Runs Locally</span>
-    <span class="badge badge-light">Open Source</span>
-    <span class="badge badge-light">No Blackbox</span>
-    <span class="badge badge-light">App Tracking</span>
-    <span class="badge badge-light">Local LLM</span>
-    <span class="badge badge-light">Flow Insights</span>
-  </div>
+<div class="hero" id="about">
+  <h1>See where your day went</h1>
+  <p class="lead">WorkTracker records what you do on your Mac every few seconds and turns it into daily, weekly and monthly reports by project. It runs on your Mac, and your data stays there.</p>
+
+  <figure class="day" aria-label="Example day">
+    <div class="readout"><time id="day-time">12:45</time><span id="day-you">Away from the Mac</span><span id="day-agent">An agent is working on Web shop</span></div>
+    <div class="lanes">
+      <div class="lane you">
+        <i class="none" data-from="520" data-to="550" data-label="Mail" style="left:4.167%;width:3.125%"></i>
+        <i class="shop" data-from="550" data-to="680" data-label="Web shop, Storefront, in VS Code" style="left:7.292%;width:13.542%"></i>
+        <i class="shop" data-from="705" data-to="750" data-label="Web shop, Newsletter, in Claude" style="left:23.438%;width:4.688%"></i>
+        <i class="app" data-from="800" data-to="905" data-label="Mobile app, in Xcode" style="left:33.333%;width:10.938%"></i>
+        <i class="none" data-from="905" data-to="935" data-label="News, in Safari" style="left:44.271%;width:3.125%"></i>
+        <i class="shop" data-from="935" data-to="1060" data-label="Web shop, Storefront, in Safari" style="left:47.396%;width:13.021%"></i>
+        <i class="side" data-from="1200" data-to="1290" data-label="Side project, in Terminal" style="left:75.000%;width:9.375%"></i>
+        <i class="none" data-from="1290" data-to="1310" data-label="Unclear, in Finder" style="left:84.375%;width:2.083%"></i>
+      </div>
+      <div class="lane agents">
+        <i class="shop" data-from="570" data-to="605" data-label="Web shop" style="left:9.375%;width:3.646%"></i>
+        <i class="shop" data-from="620" data-to="695" data-label="Web shop" style="left:14.583%;width:7.812%"></i>
+        <i class="shop" data-from="720" data-to="790" data-label="Web shop" style="left:25.000%;width:7.292%"></i>
+        <i class="app" data-from="840" data-to="880" data-label="Mobile app" style="left:37.500%;width:4.167%"></i>
+        <i class="app" data-from="905" data-to="940" data-label="Mobile app" style="left:44.271%;width:3.646%"></i>
+        <i class="side" data-from="1210" data-to="1250" data-label="Side project" style="left:76.042%;width:4.167%"></i>
+        <i class="side" data-from="1260" data-to="1325" data-label="Side project" style="left:81.250%;width:6.771%"></i>
+      </div>
+      <div class="cursor" style="left:29.688%"></div>
+      <input type="range" id="day-range" min="480" max="1440" step="5" value="765" aria-label="Time of day">
+    </div>
+    <div class="hours" aria-hidden="true"><b style="left:0.000%">08:00</b><b style="left:12.500%">10:00</b><b style="left:25.000%">12:00</b><b style="left:37.500%">14:00</b><b style="left:50.000%">16:00</b><b style="left:62.500%">18:00</b><b style="left:75.000%">20:00</b><b style="left:87.500%">22:00</b><b style="left:100.000%">24:00</b></div>
+    <table>
+      <tr><th>Example day</th><th>You</th><th>Agents</th></tr>
+      <tr><td style="--c:var(--p-shop)">Web shop</td><td>5h 00min</td><td>3h 00min</td></tr>
+      <tr><td style="--c:var(--p-app)">Mobile app</td><td>1h 45min</td><td>1h 15min</td></tr>
+      <tr><td style="--c:var(--p-side)">Side project</td><td>1h 30min</td><td>1h 45min</td></tr>
+      <tr><td style="--c:var(--p-none)">Without project</td><td>1h 20min</td><td>–</td></tr>
+    </table>
+    <figcaption class="note">The upper strip is your own time, the lower one shows when Claude Code or Codex worked. The two are never added together.</figcaption>
+  </figure>
 </div>
 
-<!-- ════════════════════════════════════════════════════════════════ -->
-<h1 id="quickstart">Quick Start</h1>
+<h1 id="quickstart">Quick start</h1>
 
-<div class="step">
-  <div class="step-num">1</div>
-  <div class="step-body">
-    <h4>Clone</h4>
+<ol class="steps">
+  <li>
+    <h3>Get the code</h3>
     <pre><code>git clone https://github.com/peab-dev/WorkTracker.git
 cd WorkTracker</code></pre>
-  </div>
-</div>
-
-<div class="step">
-  <div class="step-num">2</div>
-  <div class="step-body">
-    <h4>Install</h4>
+  </li>
+  <li>
+    <h3>Install</h3>
     <pre><code>./install.sh</code></pre>
-    <p>Sets up Python, dependencies, launchd services, shell aliases.</p>
-  </div>
-</div>
-
-<div class="step">
-  <div class="step-num">3</div>
-  <div class="step-body">
-    <h4>Grant macOS permissions</h4>
-
-    <div class="callout callout-danger" style="margin-top:6px;">
-      <strong>Required &mdash; without these, tracking silently fails.</strong><br>
-      Open <strong>System Settings &rarr; Privacy &amp; Security</strong> and enable the toggles below for your <strong>Terminal app</strong> (Terminal.app, iTerm2, Warp, &hellip;).
-    </div>
-
-    <table style="margin-top:10px;">
-      <tr><th>Toggle</th><th>Why it&rsquo;s needed</th></tr>
-      <tr>
-        <td><strong>Accessibility</strong></td>
-        <td>Keyboard &amp; mouse monitoring (CGEventTap) and true focus detection</td>
-      </tr>
-      <tr>
-        <td><strong>Screen Recording</strong></td>
-        <td>Reading window titles of other apps &mdash; and capturing screenshots, if enabled</td>
-      </tr>
-    </table>
-
-    <p style="color:var(--text2);font-size:13px;margin-top:8px;">
-      After toggling either one, macOS will ask you to <strong>quit and relaunch</strong> your Terminal. Do it &mdash; the permission only takes effect after restart.
-    </p>
-    <p style="color:var(--text2);font-size:13px;margin-top:4px;">
-      Full details: <a href="#permissions" style="color:var(--acid);">Permissions section below</a>.
-    </p>
-  </div>
-</div>
-
-<div class="step">
-  <div class="step-num">4</div>
-  <div class="step-body">
-    <h4>Verify</h4>
-    <pre><code>source ~/.zshrc   # or: wtrl
+    <p>Sets up Python, the dependencies, the background services and the shell aliases.</p>
+  </li>
+  <li>
+    <h3>Grant macOS permissions</h3>
+    <p>Open <strong>System Settings &rarr; Privacy &amp; Security</strong> and allow your terminal app under <strong>Accessibility</strong> and <strong>Screen Recording</strong>. Then quit and reopen the terminal.</p>
+    <div class="callout callout-danger"><strong>Both are required.</strong> Without them, input tracking and window titles fail without an error message. See <a href="#permissions">Permissions</a>.</div>
+  </li>
+  <li>
+    <h3>Choose what is recorded</h3>
+    <p>Typed text and clipboard contents are recorded by default. Read <a href="#privacy">Privacy</a> and switch off what you don&rsquo;t want.</p>
+  </li>
+  <li>
+    <h3>Check that it runs</h3>
+    <pre><code>source ~/.zshrc   <span class="comment"># or: wtrl</span>
 wt status</code></pre>
     <p>The collector is already running. Data appears within seconds.</p>
-  </div>
-</div>
+  </li>
+</ol>
 
-<div id="optional" class="gradient-box">
-  <div class="gradient-box-inner">
-    <div class="label">Optional Power Up</div>
-    <p>Plug a <strong>local LLM</strong> into WorkTracker to enrich every session with a short topic and an optional motivational one-liner. Works out of the box with <strong>LM Studio</strong> or <strong>Ollama</strong> on localhost &mdash; see <a href="#config-topic-llm">Topic LLM</a> and <a href="#config-motivation-llm">Motivation LLM</a>. Nothing leaves your machine.</p>
-    <p style="margin-top:10px;color:var(--text2);font-size:13px;">LLM-Prompts for scheduled summaries (weekly/daily/monthly) will land in an upcoming release.</p>
-  </div>
-</div>
+<h1 id="privacy">Privacy</h1>
 
-<!-- ════════════════════════════════════════════════════════════════ -->
+<p>WorkTracker sees a lot, so you should know exactly what it stores. Everything is written to plain files in <code>~/WorkTracker</code>. These are the settings a new installation starts with:</p>
+
+<table>
+  <tr><th>Data</th><th>Default</th><th>Setting in <code>config.yaml</code></th></tr>
+  <tr><td>Active app, window titles</td><td>On</td><td>Always recorded; <code>track_all_windows</code> adds background windows</td></tr>
+  <tr><td>Typed text</td><td><strong>On</strong></td><td><code>track_keystroke_content</code></td></tr>
+  <tr><td>Clipboard text</td><td><strong>On</strong></td><td><code>track_clipboard_content</code></td></tr>
+  <tr><td>Browser URLs</td><td>On</td><td><code>track_browser_urls</code></td></tr>
+  <tr><td>Calendar events</td><td>On</td><td><code>track_calendar</code></td></tr>
+  <tr><td>Screenshots</td><td>Off</td><td><code>screenshot.enabled</code></td></tr>
+  <tr><td>Claude Code and Codex logs</td><td>Off</td><td><code>agent_activity.enabled</code></td></tr>
+  <tr><td>Local AI models</td><td>Off</td><td><code>topic_llm.enabled</code>, <code>motivation_llm.enabled</code></td></tr>
+</table>
+
+<div class="callout callout-danger"><strong>Typed text can include passwords and private messages.</strong> To stop recording it, set <code>track_keystroke_content: false</code> under <code>collector</code> in <code>~/WorkTracker/daemon/config.yaml</code> and run <code>wt restart</code>. Data that was already recorded stays until you delete it.</div>
+
+<h1 id="optional">Local AI (optional)</h1>
+
+<p>Connect a model running on your Mac with <strong>LM Studio</strong> or <strong>Ollama</strong>, and every session gets a short topic and, if you like, a motivational line. See <a href="#config-topic-llm">Topic LLM</a> and <a href="#config-motivation-llm">Motivation LLM</a>.</p>
+
 <h1 id="requirements">Requirements</h1>
 
 <table>
@@ -600,7 +388,7 @@ wt status</code></pre>
     &bull; ~0.3 MB logs<br>
     &bull; <strong>~300 MB screenshots</strong> (PNG) if <code>screenshot.enabled</code> &mdash; roughly <strong>~30&ndash;60 MB/day</strong> after running <code>wt compress</code> (JPEG q75, typical 5&ndash;10&times; reduction)
   </td></tr>
-  <tr><td>Optional</td><td><a href="https://lmstudio.ai" target="_blank">LM Studio</a> or <a href="https://ollama.com" target="_blank">Ollama</a> for local topic &amp; motivation LLMs</td></tr>
+  <tr><td>Optional</td><td><a href="https://lmstudio.ai">LM Studio</a> or <a href="https://ollama.com">Ollama</a> for local topic &amp; motivation LLMs</td></tr>
 </table>
 
 <h2>Python Dependencies</h2>
@@ -615,13 +403,12 @@ wt status</code></pre>
   <tr><td><code>flask</code></td><td>Web dashboard</td></tr>
 </table>
 
-<!-- ════════════════════════════════════════════════════════════════ -->
 <h1 id="install">Installation</h1>
 
 <pre><code>./install.sh</code></pre>
 
 <p>The installer:</p>
-<ol style="margin:8px 0 8px 24px; color:var(--text2);">
+<ol>
   <li>Checks prerequisites (macOS, Xcode CLI Tools, Python 3).</li>
   <li>Offers to install Homebrew and Python if missing.</li>
   <li>Copies the project to <code>~/WorkTracker</code>.</li>
@@ -631,7 +418,6 @@ wt status</code></pre>
   <li>Adds shell aliases (<code>wts</code>, <code>wtd</code>, <code>wtx</code>, &hellip;) to your shell config.</li>
 </ol>
 
-<!-- ════════════════════════════════════════════════════════════════ -->
 <h1 id="permissions">macOS Permissions</h1>
 
 <div class="callout callout-warn">
@@ -654,18 +440,25 @@ wt status</code></pre>
 
 <p>Grant access to your <strong>Terminal app</strong> (Terminal.app, iTerm2, Warp, &hellip;).</p>
 
-<!-- ════════════════════════════════════════════════════════════════ -->
+<h1 id="updating">Updating</h1>
+
+<pre><code>cd ~/WorkTracker
+git checkout -- launchd   <span class="comment"># generated files, rebuilt by the installer</span>
+git pull
+./install.sh</code></pre>
+
+<p>Your settings, project rules and recorded data are kept. Running the installer again also applies new schedules, such as the 00:10 run that completes the previous day&rsquo;s report. New settings are not added to an existing <code>config.yaml</code>; copy the ones you want from <code>config.default.yaml</code>.</p>
+
 <h1 id="uninstall">Uninstall</h1>
 
 <pre><code>./uninstall.sh</code></pre>
 
-<ul style="margin:8px 0 8px 24px; color:var(--text2);">
+<ul>
   <li>Stops and removes all launchd services.</li>
   <li>Removes shell aliases.</li>
   <li>Optionally deletes collected data.</li>
 </ul>
 
-<!-- ════════════════════════════════════════════════════════════════ -->
 <h1 id="commands">CLI Commands</h1>
 
 <p>All commands run via the <code>wt</code> CLI:</p>
@@ -739,12 +532,11 @@ wt status</code></pre>
   <tr><td><code>wtrl</code></td><td><code>exec $SHELL -l</code></td><td>Reload shell (activate aliases after install)</td></tr>
 </table>
 
-<!-- ════════════════════════════════════════════════════════════════ -->
 <h1 id="dashboards">Dashboards</h1>
 
 <h2>Terminal Dashboard</h2>
 <p><code>wt dash</code> &mdash; curses UI with a 2 s refresh:</p>
-<ul style="margin:8px 0 8px 24px; color:var(--text2);">
+<ul>
   <li>Service status (running / ready / not loaded)</li>
   <li>Current app, window title, live input rates</li>
   <li>Today: active time, sessions, focus count, app switches</li>
@@ -765,9 +557,9 @@ wt status</code></pre>
 
 <h2 id="rhythm">Rhythm Heatmap</h2>
 <p><code>wt rhythm [weeks]</code> renders a weekly activity heatmap from <code>summaries/daily/*.md</code>. Each cell is one hour; the &ldquo;healthy&rdquo; window is <strong>09:00&ndash;22:00</strong>. Pass a number to look further back:</p>
-<pre><code>wt rhythm      # last 1 week
-wt rhythm 4    # last 4 weeks
-wtrh 8         # last 8 weeks</code></pre>
+<pre><code>wt rhythm      <span class="comment"># last 1 week</span>
+wt rhythm 4    <span class="comment"># last 4 weeks</span>
+wtrh 8         <span class="comment"># last 8 weeks</span></code></pre>
 
 <h2 id="statistics">Statistics &amp; Screenshots Explorer</h2>
 
@@ -787,7 +579,7 @@ wtrh 8         # last 8 weeks</code></pre>
 <h2 id="projects-editor">Projects &amp; Config Editor</h2>
 
 <p><strong><code>/projects</code></strong> edits <code>project_patterns.yaml</code> straight from the browser &mdash; no YAML editing required:</p>
-<ul style="margin:8px 0 8px 24px; color:var(--text2);">
+<ul>
   <li>Create, edit and delete projects with their title/URL glob patterns and category.</li>
   <li>Category picker backed by the shared <a href="#categories-pool">category pool</a>.</li>
   <li>Live match test: paste a window title or URL and see which project wins.</li>
@@ -828,14 +620,13 @@ wtrh 8         # last 8 weeks</code></pre>
   <strong>Local only.</strong> Flask binds to <code>127.0.0.1</code>. If you want external access, wrap it in a trusted tunnel (Tailscale, SSH) &mdash; never expose it directly.
 </div>
 
-<!-- ════════════════════════════════════════════════════════════════ -->
 <h1 id="reports">Reports</h1>
 
 <p>Reports are Markdown files generated by the aggregator. They are the structured input Claude Cowork (or any other summarizer) consumes.</p>
 
 <h2>Daily</h2>
 <p>Generated at <strong>22:00</strong> and completed at <strong>00:10</strong>, so late-evening work is included &rarr; <code>summaries/daily/YYYY-MM-DD.md</code></p>
-<ul style="margin:8px 0 8px 24px; color:var(--text2);">
+<ul>
   <li><strong>Overview:</strong> active time, focus sessions, app switches, idle ratio.</li>
   <li><strong>Project distribution:</strong> time, share, sessions, avg session, intensity, with one sub-row per project area.</li>
   <li><strong>Activities without project:</strong> time on websites and tools that belong to no project, plus what stayed unclear.</li>
@@ -859,7 +650,7 @@ wtrh 8         # last 8 weeks</code></pre>
 
 <p>If you enable the local LLM blocks (see <a href="#config-topic-llm">Topic LLM</a>, <a href="#config-motivation-llm">Motivation LLM</a>), every eligible session in a report carries:</p>
 
-<ul style="margin:8px 0 8px 24px; color:var(--text2);">
+<ul>
   <li><strong>Topic</strong> &mdash; a short German phrase (2&ndash;20 words) describing what the session was about, produced by <code>topic_extractor.py</code>.</li>
   <li><strong>Topic long</strong> &mdash; 1&ndash;2 sentences, &le;280 chars, same pipeline.</li>
   <li><strong>Motivation message</strong> &mdash; a one-line German motivational note, produced by <code>motivation_extractor.py</code> from up to N session screenshots via a local vision LLM.</li>
@@ -869,7 +660,6 @@ wtrh 8         # last 8 weeks</code></pre>
   <strong>Privacy:</strong> the topic brief contains window titles and URL hosts; the motivation brief contains full screenshots. Both endpoints <strong>must stay local</strong>. Never point them at a remote host.
 </div>
 
-<!-- ════════════════════════════════════════════════════════════════ -->
 <h1 id="maintenance">Maintenance</h1>
 
 <h2>Backfill Missing Reports</h2>
@@ -878,7 +668,7 @@ wtrh 8         # last 8 weeks</code></pre>
 <h2>Reprocess</h2>
 <p><code>wt reprocess</code> (alias <code>wt rp</code>) re-runs every day in your snapshot history through the aggregator with the current <code>project_patterns.yaml</code> and LLM config. Use this after tweaking patterns, raising LLM quality, or changing session thresholds.</p>
 
-<h2>Compress Screenshots</h2>
+<h2 id="compress">Compress screenshots</h2>
 <p>Screenshots pile up fast. <code>wt compress</code> walks <code>data/screenshots/</code>, converts every PNG to JPEG via native <code>sips</code>, and leaves only images younger than 10 s alone so it never races the running collector.</p>
 
 <table>
@@ -890,22 +680,21 @@ wtrh 8         # last 8 weeks</code></pre>
   <tr><td><code>--help</code> / <code>-h</code></td><td>Inline usage</td></tr>
 </table>
 
-<pre><code>wt compress                           # everything (incl. today, &gt;10 s old)
-wt compress --dry-run                 # preview savings only
-wt compress --date 2026-04-10         # one specific day
-wt compress --quality 60 --skip-today # tighter quality, spare today&rsquo;s folder</code></pre>
+<pre><code>wt compress                           <span class="comment"># everything (incl. today, &gt;10 s old)</span>
+wt compress --dry-run                 <span class="comment"># preview savings only</span>
+wt compress --date 2026-04-10         <span class="comment"># one specific day</span>
+wt compress --quality 60 --skip-today <span class="comment"># tighter quality, spare today&rsquo;s folder</span></code></pre>
 
 <p>Override the source directory with the <code>SCREENSHOTS_DIR</code> env var.</p>
 
 <h2>Incremental Cache (<code>wt-cache.log</code>)</h2>
 <p>Both <code>wt status</code> and <code>wt compress</code> keep per-day results in <code>logs/wt-cache.log</code> so repeated runs stay fast even with months of history:</p>
-<ul style="margin:8px 0 8px 24px; color:var(--text2);">
+<ul>
   <li><strong><code>wt status</code></strong> caches each day&rsquo;s snapshot/session/screenshot counts and sizes (<code>STATUS</code> records). Only days whose files changed since the last run are recomputed; today is always counted fresh.</li>
   <li><strong><code>wt compress</code></strong> records fully compressed days (<code>COMPRESS</code> records) and skips them on later runs as long as the folder is unchanged.</li>
 </ul>
 <p>The cache is plain text and safe to delete at any time &mdash; the next run simply rebuilds it.</p>
 
-<!-- ════════════════════════════════════════════════════════════════ -->
 <h1 id="config">Configuration</h1>
 
 <p>Everything lives in one file:</p>
@@ -919,12 +708,12 @@ wt compress --quality 60 --skip-today # tighter quality, spare today&rsquo;s fol
   <tr><td><code>track_input_counts</code></td><td><code>true</code></td><td>Count keystrokes, clicks, scrolls</td></tr>
   <tr><td><code>track_media</code></td><td><code>true</code></td><td>Detect media playback (Spotify, YouTube, &hellip;)</td></tr>
   <tr><td><code>track_all_windows</code></td><td><code>true</code></td><td>Monitor all visible windows</td></tr>
-  <tr><td><code>track_keystroke_content</code></td><td><code>false</code></td><td>Capture typed plaintext (privacy warning!)</td></tr>
+  <tr><td><code>track_keystroke_content</code></td><td><code>true</code></td><td>Record typed text. <strong>On by default</strong> &mdash; see <a href="#privacy">Privacy</a></td></tr>
   <tr><td><code>track_browser_urls</code></td><td><code>true</code></td><td>Read URLs from browser history DBs</td></tr>
-  <tr><td><code>track_git</code></td><td><code>false</code></td><td>Track git commits and branches</td></tr>
+  <tr><td><code>track_git</code></td><td><code>true</code></td><td>Track git commits and branches</td></tr>
   <tr><td><code>git_repos</code></td><td><code>[]</code></td><td>Repo paths to monitor</td></tr>
-  <tr><td><code>git_scan_interval_seconds</code></td><td><code>30</code></td><td>Git rescan interval</td></tr>
-  <tr><td><code>track_calendar</code></td><td><code>false</code></td><td>Read events from macOS Calendar</td></tr>
+  <tr><td><code>git_scan_interval_seconds</code></td><td><code>333</code></td><td>Git rescan interval</td></tr>
+  <tr><td><code>track_calendar</code></td><td><code>true</code></td><td>Read events from macOS Calendar</td></tr>
 </table>
 
 <h3>Screenshots</h3>
@@ -935,9 +724,9 @@ wt compress --quality 60 --skip-today # tighter quality, spare today&rsquo;s fol
   <tr><td><code>screenshot.max_idle_seconds</code></td><td><code>0</code></td><td>Pause screenshots after this long without keyboard or mouse input, e.g. <code>300</code>; <code>0</code> never pauses</td></tr>
   <tr><td><code>screenshot.dir</code></td><td><code>~/WorkTracker/data/screenshots</code></td><td>Output directory, one subfolder per day</td></tr>
   <tr><td><code>screenshot.skip_bundle_ids</code></td><td><code>[1Password, &hellip;]</code></td><td>Bundle IDs whose frontmost focus suppresses capture</td></tr>
-  <tr><td><code>screenshot.skip_urls</code></td><td><code>[]</code></td><td>Glob patterns against the active browser URL (e.g. <code>"*youtube.com*"</code>) &mdash; no screenshot while it matches</td></tr>
-  <tr><td><code>screenshot.skip_projects</code></td><td><code>[]</code></td><td>Project names from <code>project_patterns.yaml</code> &mdash; no screenshot while one is active</td></tr>
-  <tr><td><code>screenshot.skip_categories</code></td><td><code>[]</code></td><td>Category names (e.g. <code>Social Media</code>) &mdash; no screenshot while one is active</td></tr>
+  <tr><td><code>skip_urls</code></td><td><code>[]</code></td><td>Glob patterns against the active browser URL (e.g. <code>"*youtube.com*"</code>) &mdash; no screenshot while it matches</td></tr>
+  <tr><td><code>skip_projects</code></td><td><code>[]</code></td><td>Project names from <code>project_patterns.yaml</code> &mdash; no screenshot while one is active</td></tr>
+  <tr><td><code>skip_categories</code></td><td><code>[]</code></td><td>Category names (e.g. <code>Social Media</code>) &mdash; no screenshot while one is active</td></tr>
 </table>
 
 <p>Every suppressed capture is recorded with its reason in <code>logs/screenshot-skips.log</code>, so you can verify the rules are doing what you expect.</p>
@@ -945,22 +734,22 @@ wt compress --quality 60 --skip-today # tighter quality, spare today&rsquo;s fol
 <h3>Distraction Notifications</h3>
 <table>
   <tr><th>Key</th><th>Default</th><th>Description</th></tr>
-  <tr><td><code>notifications.enabled</code></td><td><code>false</code></td><td>Enable macOS distraction warnings</td></tr>
-  <tr><td><code>notifications.threshold_minutes</code></td><td><code>15</code></td><td>Fallback minutes before an alert fires</td></tr>
-  <tr><td><code>notifications.cooldown_minutes</code></td><td><code>30</code></td><td>Cooldown between alerts</td></tr>
-  <tr><td><code>notifications.distraction_categories</code></td><td><code>{Social Media: 10, Media/Entertainment: 20}</code></td><td>List (shared threshold) or dict (per-category minutes)</td></tr>
+  <tr><td><code>notifications.enabled</code></td><td><code>true</code></td><td>Enable macOS distraction warnings</td></tr>
+  <tr><td><code>notifications.threshold_minutes</code></td><td><code>3</code></td><td>Fallback minutes before an alert fires</td></tr>
+  <tr><td><code>notifications.cooldown_minutes</code></td><td><code>10</code></td><td>Cooldown between alerts</td></tr>
+  <tr><td><code>notifications.distraction_categories</code></td><td><code>{Social Media: 3, Media/Entertainment: 3}</code></td><td>List (shared threshold) or dict (per-category minutes)</td></tr>
 </table>
 
 <h2 id="config-aggregator">Aggregator Settings</h2>
 <table>
   <tr><th>Key</th><th>Default</th><th>Description</th></tr>
   <tr><td><code>idle_threshold_seconds</code></td><td><code>300</code></td><td>Gap &gt; 5 min starts a new session</td></tr>
-  <tr><td><code>focus_session_min_seconds</code></td><td><code>600</code></td><td>Sessions &gt; 10 min count as &ldquo;focus&rdquo;</td></tr>
-  <tr><td><code>fuzzy_match_threshold</code></td><td><code>0.65</code></td><td>Levenshtein ratio for title matching</td></tr>
-  <tr><td><code>same_app_grace_period_seconds</code></td><td><code>20</code></td><td>Same-app gap &lt; 20 s = merge (tab switching)</td></tr>
-  <tr><td><code>min_session_snapshots</code></td><td><code>4</code></td><td>Sessions with &lt; 4 snapshots get absorbed</td></tr>
+  <tr><td><code>focus_session_min_seconds</code></td><td><code>1200</code></td><td>Sessions &gt; 20 min count as &ldquo;focus&rdquo;</td></tr>
+  <tr><td><code>fuzzy_match_threshold</code></td><td><code>0.66</code></td><td>Levenshtein ratio for title matching</td></tr>
+  <tr><td><code>same_app_grace_period_seconds</code></td><td><code>15</code></td><td>Same-app gap &lt; 15 s = merge (tab switching)</td></tr>
+  <tr><td><code>min_session_snapshots</code></td><td><code>3</code></td><td>Sessions with &lt; 3 snapshots get absorbed</td></tr>
   <tr><td><code>calendar_classification.meeting_keywords</code></td><td><code>[Meeting, Call, &hellip;]</code></td><td>Event title keywords that mark meetings</td></tr>
-  <tr><td><code>calendar_classification.deep_work_min_minutes</code></td><td><code>30</code></td><td>Threshold for deep-work classification</td></tr>
+  <tr><td><code>calendar_classification.deep_work_min_minutes</code></td><td><code>45</code></td><td>Threshold for deep-work classification</td></tr>
   <tr><td><code>agent_activity.enabled</code></td><td><code>false</code></td><td>Use local Claude Code and Codex logs &mdash; see <a href="#agent-activity">Agent Activity</a></td></tr>
 </table>
 
@@ -972,11 +761,11 @@ wt compress --quality 60 --skip-today # tighter quality, spare today&rsquo;s fol
   <tr><th>Key</th><th>Default</th><th>Description</th></tr>
   <tr><td><code>topic_llm.enabled</code></td><td><code>false</code></td><td>Master switch</td></tr>
   <tr><td><code>topic_llm.endpoint</code></td><td><code>http://localhost:1234/v1/chat/completions</code></td><td>Local OpenAI-compatible endpoint (LM Studio / Ollama)</td></tr>
-  <tr><td><code>topic_llm.model</code></td><td><code>google/gemma-3-4b</code></td><td>Model name passed to the endpoint</td></tr>
-  <tr><td><code>topic_llm.timeout_seconds</code></td><td><code>30</code></td><td>Per-batch HTTP timeout</td></tr>
-  <tr><td><code>topic_llm.batch_size</code></td><td><code>5</code></td><td>Sessions per request</td></tr>
-  <tr><td><code>topic_llm.max_sessions_per_day</code></td><td><code>500</code></td><td>Daily budget cap</td></tr>
-  <tr><td><code>topic_llm.min_session_seconds</code></td><td><code>15</code></td><td>Skip sessions shorter than this</td></tr>
+  <tr><td><code>topic_llm.model</code></td><td><code>local-model</code></td><td>Model name passed to the endpoint</td></tr>
+  <tr><td><code>topic_llm.timeout_seconds</code></td><td><code>8</code></td><td>Per-batch HTTP timeout</td></tr>
+  <tr><td><code>topic_llm.batch_size</code></td><td><code>10</code></td><td>Sessions per request</td></tr>
+  <tr><td><code>topic_llm.max_sessions_per_day</code></td><td><code>200</code></td><td>Daily budget cap</td></tr>
+  <tr><td><code>topic_llm.min_session_seconds</code></td><td><code>60</code></td><td>Skip sessions shorter than this</td></tr>
 </table>
 
 <div class="callout callout-danger">
@@ -990,20 +779,19 @@ wt compress --quality 60 --skip-today # tighter quality, spare today&rsquo;s fol
 <table>
   <tr><th>Key</th><th>Default</th><th>Description</th></tr>
   <tr><td><code>motivation_llm.enabled</code></td><td><code>false</code></td><td>Master switch</td></tr>
-  <tr><td><code>motivation_llm.endpoint</code></td><td><code>http://localhost:1234/v1/chat/completions</code></td><td>Local vision endpoint</td></tr>
-  <tr><td><code>motivation_llm.model</code></td><td><code>qwen/qwen3-vl-8b</code></td><td>Vision model name</td></tr>
-  <tr><td><code>motivation_llm.timeout_seconds</code></td><td><code>120</code></td><td>Per-request timeout (vision is slow)</td></tr>
-  <tr><td><code>motivation_llm.max_images_per_session</code></td><td><code>1</code></td><td>Screenshots sent per session</td></tr>
+  <tr><td><code>motivation_llm.endpoint</code></td><td><code>&quot;&quot;</code></td><td>Local vision endpoint, e.g. <code>http://localhost:1234/v1/chat/completions</code></td></tr>
+  <tr><td><code>motivation_llm.model</code></td><td><code>local-vision-model</code></td><td>Vision model name</td></tr>
+  <tr><td><code>motivation_llm.timeout_seconds</code></td><td><code>30</code></td><td>Per-request timeout (vision is slow)</td></tr>
+  <tr><td><code>motivation_llm.max_images_per_session</code></td><td><code>6</code></td><td>Screenshots sent per session</td></tr>
   <tr><td><code>motivation_llm.max_sessions_per_day</code></td><td><code>40</code></td><td>Daily budget cap</td></tr>
-  <tr><td><code>motivation_llm.min_session_seconds</code></td><td><code>30</code></td><td>Skip very short sessions</td></tr>
-  <tr><td><code>motivation_llm.image_max_bytes</code></td><td><code>5000000</code></td><td>Hard limit per image (larger ones skipped)</td></tr>
+  <tr><td><code>motivation_llm.min_session_seconds</code></td><td><code>300</code></td><td>Skip very short sessions</td></tr>
+  <tr><td><code>motivation_llm.image_max_bytes</code></td><td><code>1500000</code></td><td>Hard limit per image (larger ones skipped)</td></tr>
 </table>
 
 <div class="callout callout-danger">
   <strong>Strict local-only.</strong> Screenshots can contain anything: passwords, mail, private chats. The endpoint <strong>must</strong> stay on localhost. Failure modes (timeout, bad JSON, endpoint down, image too big) are silent &mdash; reports keep working with empty motivation messages.
 </div>
 
-<!-- ════════════════════════════════════════════════════════════════ -->
 <h2 id="config-patterns">Project Patterns</h2>
 
 <p>Projects are matched by window title and URL patterns in:</p>
@@ -1054,7 +842,6 @@ project_roots:
 
 <p>The <code>/projects</code> editor keeps <code>areas</code> and <code>kind</code> when saving, but can&rsquo;t edit them yet &mdash; change those in the YAML file.</p>
 
-<!-- ════════════════════════════════════════════════════════════════ -->
 <h2 id="agent-activity">Agent Activity (Claude Code &amp; Codex)</h2>
 
 <p>The Claude app&rsquo;s window title is always &ldquo;Claude&rdquo;, so it can&rsquo;t tell which project you are working on. The local logs can. Off by default; switch it on in <code>config.yaml</code>:</p>
@@ -1063,7 +850,7 @@ project_roots:
   agent_activity:
     enabled: true</code></pre>
 
-<ul style="margin:8px 0 8px 24px; color:var(--text2);">
+<ul>
   <li><strong>Claude:</strong> the working directory of the nearest prompt decides (up to 5 min before or 10 min after it).</li>
   <li><strong>ChatGPT / Codex:</strong> the window title is the thread name, which Codex stores with its working directory. Ambiguous names are not guessed.</li>
   <li><strong>Agent time:</strong> parallel agents on the same project count once, and waiting for your next prompt doesn&rsquo;t count. For Claude it is an estimate: gaps of up to 10 min between log entries count as work.</li>
@@ -1075,22 +862,20 @@ project_roots:
   <strong>Privacy:</strong> the log files in <code>~/.claude</code> and <code>~/.codex</code> contain your full conversations. WorkTracker reads them locally and uses only timestamps, working directories and thread names. Prompt and response texts are never stored, logged or sent anywhere.
 </div>
 
-<!-- ════════════════════════════════════════════════════════════════ -->
 <h2 id="web-categories">Web Categories</h2>
 
 <p><code>daemon/web_categories.py</code> is a stdlib-only knowledge base mapping domains to a two-level hierarchy <code>(main_category, subcategory)</code> &mdash; Development / Code Hosting, Development / Q&amp;A, Social Media / &hellip;, Media/Entertainment / &hellip;. The aggregator uses it to build the &ldquo;Browsing Analysis&rdquo; section of each report and to evaluate distraction thresholds against <code>notifications.distraction_categories</code>.</p>
 
 <p>Since v0.3.0 domain classification delegates to the shared <a href="#categories-pool">category pool</a>: add or override domains in <code>categories.yaml</code> under <code>domain_categories</code> &mdash; no code edit needed.</p>
 
-<!-- ════════════════════════════════════════════════════════════════ -->
 <h2 id="categories-pool">Categories Pool</h2>
 
 <p>Since v0.3.0 all category knowledge lives in one shared pool consumed by the aggregator, the reports and every dashboard view, so the same activity always gets the same name and color:</p>
 
-<pre><code>~/WorkTracker/daemon/categories.default.yaml   # shipped defaults
-~/WorkTracker/daemon/categories.yaml           # your overlay (auto-created, gitignored)</code></pre>
+<pre><code>~/WorkTracker/daemon/categories.default.yaml   <span class="comment"># shipped defaults</span>
+~/WorkTracker/daemon/categories.yaml           <span class="comment"># your overlay (auto-created, gitignored)</span></code></pre>
 
-<ul style="margin:8px 0 8px 24px; color:var(--text2);">
+<ul>
   <li><strong>Activity categories</strong> &mdash; the canonical names (Development, AI/Research, Social Media, &hellip;) with a fixed color and alias list. Legacy or alias names are canonicalized everywhere.</li>
   <li><strong>Domain categories</strong> &mdash; overlay for <code>web_categories.py</code>: map any domain to <code>[activity, subcategory]</code>.</li>
   <li><strong>Tool bridge</strong> &mdash; app/tool categories (Terminal, Browser, &hellip;) map to activity categories, so sessions without a project still land in a meaningful bucket.</li>
@@ -1099,34 +884,17 @@ project_roots:
 
 <p>Add your own categories, colors or domain mappings in <code>categories.yaml</code> &mdash; the file overlays the defaults and survives updates.</p>
 
-<!-- ════════════════════════════════════════════════════════════════ -->
 <h1 id="how-it-works">How It Works</h1>
 
-<p>WorkTracker follows a <strong>4-layer architecture</strong>: collect &rarr; aggregate &rarr; enrich &rarr; summarize.</p>
+<p>Data moves through four steps, and each one leaves files you can open and check:</p>
 
-<div class="diagram">
-<span style="color:var(--text2)">  macOS (focus, windows, input, clipboard, screenshots)</span>
-                    <span style="color:var(--text2)">|</span>
-                    <span style="color:var(--text2)">v</span>
-        <span style="color:var(--green)">[Collector]</span>  <span style="color:var(--text2)">every 5&ndash;10 s</span>
-                    <span style="color:var(--text2)">|</span>
-                    <span style="color:var(--text2)">v</span>
-     <span style="color:var(--acid)">data/snapshots/YYYY-MM-DD.jsonl</span>
-                    <span style="color:var(--text2)">|</span>
-                    <span style="color:var(--text2)">v</span>
-       <span style="color:var(--acid)">[Aggregator]</span>  <span style="color:var(--text2)">daily / weekly / monthly</span>
-                    <span style="color:var(--text2)">|</span>
-                    <span style="color:var(--text2)">v</span>
-        <span style="color:var(--cyan)">[Enrichment]</span>  <span style="color:var(--text2)">topic LLM + vision LLM (local)</span>
-              <span style="color:var(--text2)">|              |</span>
-              <span style="color:var(--text2)">v              v</span>
-  <span style="color:var(--acid)">data/sessions/</span>    <span style="color:var(--acid)">summaries/*.md</span>
-                           <span style="color:var(--text2)">|</span>
-                           <span style="color:var(--text2)">v</span>
-                  <span style="color:var(--purple)">[AI Summary]</span>  <span style="color:var(--text2)">via Cowork</span>
-</div>
+<ol class="pipeline">
+  <li><strong>Collect</strong><span>Every few seconds, the collector writes the active app, windows, input and clipboard to <code>data/snapshots/</code>.</span></li>
+  <li><strong>Aggregate</strong><span>The aggregator groups snapshots into sessions, assigns projects and writes <code>data/sessions/</code>.</span></li>
+  <li><strong>Enrich</strong><span>Optional local models add a topic and a motivational line to each session.</span></li>
+  <li><strong>Summarize</strong><span>Reports land in <code>summaries/</code> as Markdown, ready to read or to hand to an AI summary.</span></li>
+</ol>
 
-<!-- ════════════════════════════════════════════════════════════════ -->
 <h1 id="directory">Directory Structure</h1>
 
 <div class="tree">
@@ -1176,7 +944,6 @@ project_roots:
 └── <span class="dir">docs/</span>                        <span class="desc"># This documentation</span>
 </div>
 
-<!-- ════════════════════════════════════════════════════════════════ -->
 <h1 id="services">Launchd Services</h1>
 
 <table>
@@ -1209,7 +976,6 @@ project_roots:
 
 <p>All services run with <code>Nice: 10</code> (low priority) and log to <code>~/WorkTracker/logs/</code>.</p>
 
-<!-- ════════════════════════════════════════════════════════════════ -->
 <h1 id="collector-detail">Collector Deep Dive</h1>
 
 <p>Long-running Python daemon. Every few seconds it writes one JSON snapshot.</p>
@@ -1235,12 +1001,11 @@ project_roots:
 <h2>Focus Detection</h2>
 <p>Uses <code>AXUIElementCopyAttributeValue</code> instead of <code>NSWorkspace.frontmostApplication</code> so floating overlays (e.g. the Claude Cowork widget) don&rsquo;t steal the &ldquo;frontmost&rdquo; label.</p>
 
-<!-- ════════════════════════════════════════════════════════════════ -->
 <h1 id="aggregator-detail">Aggregator Deep Dive</h1>
 
 <h2>Execution Modes &amp; Flags</h2>
-<pre><code>python aggregator.py --mode daily                    # today
-python aggregator.py --mode daily --date 2026-04-01  # specific date
+<pre><code>python aggregator.py --mode daily                    <span class="comment"># today</span>
+python aggregator.py --mode daily --date 2026-04-01  <span class="comment"># specific date</span>
 python aggregator.py --mode weekly
 python aggregator.py --mode monthly</code></pre>
 
@@ -1254,7 +1019,7 @@ python aggregator.py --mode monthly</code></pre>
 </table>
 
 <h2>Pipeline</h2>
-<ol style="margin:8px 0 8px 24px; color:var(--text2);">
+<ol>
   <li>Load JSONL snapshots into a Pandas DataFrame.</li>
   <li>Flatten nested fields (<code>active_app</code>, <code>input</code>, <code>clipboard</code>, <code>system</code>, <code>media</code>, <code>git</code>).</li>
   <li>Build sessions via two-tier merging (see below).</li>
@@ -1266,7 +1031,6 @@ python aggregator.py --mode monthly</code></pre>
   <li>Run pattern learning on &ldquo;Other&rdquo; sessions.</li>
 </ol>
 
-<!-- ════════════════════════════════════════════════════════════════ -->
 <h1 id="sessions">Session Detection</h1>
 
 <p>Sessions group consecutive snapshots that represent one work context.</p>
@@ -1278,7 +1042,7 @@ python aggregator.py --mode monthly</code></pre>
 <p>Larger gap but same app &rarr; merge only if window titles hit the fuzzy threshold (Levenshtein ratio &ge; <code>fuzzy_match_threshold</code>).</p>
 
 <h3>Split triggers</h3>
-<ul style="margin:8px 0 8px 24px; color:var(--text2);">
+<ul>
   <li>Different app.</li>
   <li>Idle gap exceeds <code>idle_threshold_seconds</code>.</li>
   <li>Sleep/wake event.</li>
@@ -1288,12 +1052,11 @@ python aggregator.py --mode monthly</code></pre>
 <h3>Micro-session absorption</h3>
 <p>Sessions with fewer than <code>min_session_snapshots</code> are absorbed into the preceding session to cut noise.</p>
 
-<!-- ════════════════════════════════════════════════════════════════ -->
 <h1 id="project-detection">Project Detection</h1>
 
 <p>Every snapshot is matched on its own, and the majority decides for the session. The first signal that matches wins:</p>
 
-<ol style="margin:8px 0 8px 24px; color:var(--text2);">
+<ol>
   <li>Working directory of a Claude or Codex window (if <a href="#agent-activity">Agent Activity</a> is on).</li>
   <li>Git repo, git branch, repo in a GitHub/GitLab/Bitbucket URL.</li>
   <li>Calendar event.</li>
@@ -1305,12 +1068,11 @@ python aggregator.py --mode monthly</code></pre>
 
 <p>Sessions that stay unclear can inherit the project of the work around them. What can&rsquo;t be assigned is reported as <em>Unclear</em> instead of being guessed.</p>
 
-<!-- ════════════════════════════════════════════════════════════════ -->
 <h1 id="pattern-learning">Pattern Learning</h1>
 
 <p>Unclassified (&ldquo;Other&rdquo;) sessions are used to suggest new project patterns automatically.</p>
 
-<ol style="margin:8px 0 8px 24px; color:var(--text2);">
+<ol>
   <li>After daily aggregation, &ldquo;Other&rdquo; sessions are analyzed.</li>
   <li>Window titles and URL hosts are grouped by keyword/domain.</li>
   <li>Groups with &ge; 5 min total become pattern suggestions.</li>
@@ -1338,11 +1100,10 @@ python aggregator.py --mode monthly</code></pre>
 
 <p>Run it after a week of data has accumulated &mdash; it&rsquo;s the fastest way to turn noisy auto-learned patterns into clean, curated project rules.</p>
 
-<!-- ════════════════════════════════════════════════════════════════ -->
 <h1 id="special-features">Special Features</h1>
 
 <h2>Sleep/Wake Detection</h2>
-<ul style="margin:8px 0 8px 24px; color:var(--text2);">
+<ul>
   <li><strong>Explicit:</strong> NSWorkspace sleep/wake notifications.</li>
   <li><strong>Heuristic:</strong> loop iteration &gt; 3&times; expected interval &rarr; gap record inserted.</li>
 </ul>
@@ -1362,244 +1123,244 @@ python aggregator.py --mode monthly</code></pre>
 <h2>Media Detection</h2>
 <p>Native apps (Spotify, Apple Music, VLC, IINA, Podcasts) via their own APIs; browser tabs (YouTube, Netflix, Twitch, SoundCloud) via window-title pattern matching. Parallel media is tracked alongside work sessions and shown in the report.</p>
 
-<div class="footer">
-  <p>WorkTracker v0.3.2 &mdash; made in Austria with <span style="color:var(--red)">&lt;3</span> by <a href="https://peab.at">peab.at</a></p>
-</div>
+<footer class="footer">
+  <p>WorkTracker v0.3.2, made in Austria by <a href="https://peab.at">peab.at</a>. <a href="https://github.com/peab-dev/WorkTracker">Source code on GitHub</a></p>
+</footer>
 
 </main>
-</div>
-
-<div id="copy-toast" class="copy-toast" role="status" aria-live="polite">Copied</div>
 
 <script>
-  const COPY_ICON = `
-    <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
-      <path fill="currentColor" d="M8 7a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2V7zm2-4h7a4 4 0 0 1 4 4v9a4 4 0 0 1-4 4h-7a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4zm-5 6h1v8a4 4 0 0 0 4 4h6v1a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V9z"/>
-    </svg>`;
+  const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
 
-  const toast = document.getElementById('copy-toast');
-  let toastTimer = null;
+  // ── Example day: drag, hover or use the arrow keys ──
+  (function dayStrip() {
+    const range = document.getElementById('day-range');
+    const time = document.getElementById('day-time');
+    const you = document.getElementById('day-you');
+    const agent = document.getElementById('day-agent');
+    const cursor = document.querySelector('.cursor');
+    const find = (lane, m) => $$(lane + ' i').find((b) => m >= +b.dataset.from && m < +b.dataset.to);
+    const start = +range.min, end = +range.max;
 
-  function showToast(message, point) {
-    toast.textContent = message;
-    toast.classList.add('show');
-    if (point) {
-      const top = point.y + 20;
-      let left = point.x - toast.offsetWidth / 2;
-      const maxLeft = window.innerWidth - toast.offsetWidth - 12;
-      if (left > maxLeft) left = maxLeft;
-      if (left < 12) left = 12;
-      toast.style.top = `${top}px`;
-      toast.style.left = `${left}px`;
+    function show(m) {
+      const clock = String(Math.floor(m / 60) % 24).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+      const y = find('.lane.you', m), a = find('.lane.agents', m);
+      time.textContent = clock;
+      you.textContent = y ? y.dataset.label : 'Away from the Mac';
+      agent.textContent = a ? 'An agent is working on ' + a.dataset.label : 'No agent running';
+      cursor.style.left = ((m - start) / (end - start)) * 100 + '%';
+      range.setAttribute('aria-valuetext', clock + ', ' + you.textContent + '. ' + agent.textContent);
     }
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => toast.classList.remove('show'), 900);
-  }
-
-  function normalizeCopyText(text) {
-    const raw = text.trim();
-    if (!raw) return text;
-    if (/\s/.test(raw)) return text;
-    if (!raw.includes('/')) return text;
-    if (raw.startsWith('http://') || raw.startsWith('https://')) return text;
-    if (raw.startsWith('~/')) return raw;
-
-    const userHomeMatch = raw.match(/^\/Users\/[^/]+(\/.*)?$/);
-    if (userHomeMatch) {
-      const rest = raw.replace(/^\/Users\/[^/]+/, '');
-      return `~${rest || ''}`;
-    }
-
-    if (raw.startsWith('WorkTracker/')) return `~/${raw}`;
-    if (raw.startsWith('data/') || raw.startsWith('summaries/') || raw.startsWith('logs/') || raw.startsWith('daemon/')) {
-      return `~/WorkTracker/${raw}`;
-    }
-
-    return text;
-  }
-
-  async function copyText(text, point) {
-    const normalized = normalizeCopyText(text);
-    const isPath = normalized !== text && normalized.startsWith('~/');
-    const finalText = isPath ? normalized : normalized;
-    try {
-      await navigator.clipboard.writeText(finalText);
-      showToast('Copied', point);
-    } catch (err) {
-      const textarea = document.createElement('textarea');
-      textarea.value = finalText;
-      textarea.style.position = 'fixed';
-      textarea.style.opacity = '0';
-      document.body.appendChild(textarea);
-      textarea.focus();
-      textarea.select();
-      try {
-        document.execCommand('copy');
-        showToast('Copied', point);
-      } catch (e) {
-        showToast('Copy failed', point);
-      }
-      document.body.removeChild(textarea);
-    }
-  }
-
-  function setupPreCopy() {
-    document.querySelectorAll('pre').forEach((pre) => {
-      const code = pre.querySelector('code');
-      if (!code) return;
-      const text = code.innerText;
-
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'copy-btn';
-      btn.setAttribute('aria-label', 'Copy code');
-      btn.innerHTML = COPY_ICON;
-
-      pre.appendChild(btn);
-
-      const doCopy = (e) => copyText(text, { x: e.clientX, y: e.clientY });
-
-      pre.addEventListener('click', (e) => {
-        const isButton = e.target.closest('button');
-        if (!isButton) doCopy(e);
-      });
-      btn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        doCopy(e);
-      });
+    range.addEventListener('input', () => show(+range.value));
+    range.addEventListener('pointermove', (e) => {
+      if (e.pointerType !== 'mouse') return;
+      const r = range.getBoundingClientRect();
+      const m = start + ((e.clientX - r.left) / r.width) * (end - start);
+      range.value = Math.round(m / 5) * 5;
+      show(+range.value);
     });
-  }
+    show(+range.value);
+  })();
 
-  function setupInlineCopy() {
-    document.querySelectorAll('code').forEach((code) => {
-      if (code.closest('pre')) return;
-      const text = code.textContent;
-      code.dataset.copyText = text;
-      code.classList.add('inline-code');
-
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'copy-inline-btn';
-      btn.setAttribute('aria-label', 'Copy');
-      btn.innerHTML = COPY_ICON;
-
-      code.appendChild(btn);
-
-      const doCopy = (e) => copyText(code.dataset.copyText || text, { x: e.clientX, y: e.clientY });
-
-      code.addEventListener('click', (e) => {
-        const isButton = e.target.closest('button');
-        if (isButton) {
-          e.stopPropagation();
-        }
-        doCopy(e);
-      });
-
-      btn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        doCopy(e);
-      });
+  // ── Theme: follows the system until chosen ──
+  (function theme() {
+    const root = document.documentElement;
+    const btn = document.getElementById('theme-toggle');
+    const isDark = () => root.dataset.theme
+      ? root.dataset.theme === 'dark'
+      : matchMedia('(prefers-color-scheme: dark)').matches;
+    const label = () => { btn.textContent = isDark() ? 'Light mode' : 'Dark mode'; };
+    btn.addEventListener('click', () => {
+      root.dataset.theme = isDark() ? 'light' : 'dark';
+      try { localStorage.setItem('wt-docs-theme', root.dataset.theme); } catch (e) { /* private mode */ }
+      label();
     });
-  }
+    matchMedia('(prefers-color-scheme: dark)').addEventListener('change', label);
+    label();
+  })();
 
-  function setupSidebarActive() {
-    const sidebarLinks = Array.from(document.querySelectorAll('.sidebar a[href^="#"]'));
-    const sections = sidebarLinks
-      .map((link) => document.querySelector(link.getAttribute('href')))
-      .filter(Boolean);
-
-    function setActive(id) {
-      sidebarLinks.forEach((link) => {
-        const isActive = link.getAttribute('href') === `#${id}`;
-        link.classList.toggle('active', isActive);
-      });
-    }
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const visible = entries
-          .filter((e) => e.isIntersecting)
-          .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
-        if (visible && visible.target.id) setActive(visible.target.id);
-      },
-      { rootMargin: '-20% 0px -60% 0px', threshold: [0.1, 0.25, 0.5] }
-    );
-
-    sections.forEach((section) => observer.observe(section));
-
-    sidebarLinks.forEach((link) => {
-      link.addEventListener('click', () => {
-        const id = link.getAttribute('href').slice(1);
-        if (id) setActive(id);
-      });
-    });
-  }
-
-  // Give every config-value table row an id matching its full config path
-  // (e.g. id="cfg-collector.interval_seconds"), so the /config editor can
-  // deep-link straight to a single value. The key cell already shows either
-  // the bare leaf ("interval_seconds") or a partial path ("screenshot.dir",
-  // "topic_llm.endpoint"); we prepend the editor's top-level section.
-  function setupConfigAnchors() {
-    // section heading id  ->  config path prefix in config.yaml
+  // ── Config rows get an id matching their full config path, e.g.
+  // "cfg-collector.interval_seconds", so the /config editor can deep-link
+  // to a single value. Must run before tables are wrapped. ──
+  (function configAnchors() {
     const SECTION_PREFIX = {
       'config-collector': 'collector',
       'config-aggregator': 'aggregator',
-      'config-topic-llm': 'aggregator',       // topic_llm.* lives under aggregator
-      'config-motivation-llm': 'aggregator',  // motivation_llm.* too
+      'config-topic-llm': 'aggregator',
+      'config-motivation-llm': 'aggregator',
     };
-    // Walk each config section; for every <table> until the next <h1/h2>,
-    // tag its rows.
-    Object.entries(SECTION_PREFIX).forEach(([secId, prefix]) => {
-      const head = document.getElementById(secId);
-      if (!head) return;
-      let node = head.nextElementSibling;
+    Object.entries(SECTION_PREFIX).forEach(([id, prefix]) => {
+      let node = document.getElementById(id).nextElementSibling;
       while (node && !/^H[12]$/.test(node.tagName)) {
         if (node.tagName === 'TABLE') {
-          node.querySelectorAll('tr').forEach((tr) => {
-            const codeCell = tr.querySelector('td:first-child code');
-            if (!codeCell) return;  // skip header row
-            const key = codeCell.textContent.trim();
-            if (!key) return;
-            const full = prefix + '.' + key;
-            tr.id = 'cfg-' + full;
+          $$('tr', node).forEach((tr) => {
+            const key = tr.querySelector('td:first-child code');
+            if (key) tr.id = 'cfg-' + prefix + '.' + key.textContent.trim();
           });
         }
         node = node.nextElementSibling;
       }
     });
-  }
+  })();
 
-  function flashConfigRow(hash) {
-    if (!hash || !hash.startsWith('#cfg-')) return;
-    let el = document.getElementById(hash.slice(1));
+  $$('.content > table, .steps table').forEach((table) => {
+    const box = document.createElement('div');
+    box.className = 'scroll';
+    table.replaceWith(box);
+    // On narrow screens rows are stacked, so middle cells carry their column name
+    const heads = $$('th', table).map((th) => th.textContent);
+    if (heads.length > 2) $$('tr', table).forEach((tr) => $$('td', tr).slice(1, -1).forEach((td, i) => { td.dataset.label = heads[i + 1]; }));
+    box.append(table);
+  });
+
+  // ── Copy buttons ──
+  $$('pre').forEach((pre) => {
+    const text = pre.querySelector('code').innerText;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'copy';
+    btn.textContent = 'Copy';
+    btn.addEventListener('click', async () => {
+      let ok = true;
+      try {
+        await navigator.clipboard.writeText(text);
+      } catch (e) {
+        const area = document.createElement('textarea');
+        area.value = text;
+        document.body.append(area);
+        area.select();
+        ok = document.execCommand('copy');
+        area.remove();
+      }
+      btn.textContent = ok ? 'Copied' : 'Select and copy manually';
+      setTimeout(() => { btn.textContent = 'Copy'; }, 1500);
+    });
+    pre.append(btn);
+  });
+
+  // ── Search over headings, commands, settings and endpoints ──
+  const closeMenu = () => {
+    document.documentElement.classList.remove('menu-open');
+    document.getElementById('menu-toggle').setAttribute('aria-expanded', 'false');
+  };
+  (function search() {
+    const index = [];
+    let section = '', n = 0;
+    $$('.content h1, .content h2, .content h3, .content tr').forEach((el) => {
+      if (el.closest('.hero')) return;
+      if (el.tagName === 'TR') {
+        const key = el.querySelector('td:first-child');
+        if (!key) return;
+        el.id = el.id || 'row-' + (++n);
+        index.push({ id: el.id, title: key.innerText.trim(), where: section, text: el.innerText.toLowerCase() });
+        return;
+      }
+      const title = el.textContent.trim();
+      if (el.tagName === 'H1') section = title;
+      el.id = el.id || title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+      index.push({ id: el.id, title, where: section === title ? '' : section, text: title.toLowerCase() });
+      if (el.closest('.steps')) return;
+      const a = document.createElement('a');
+      a.className = 'anchor';
+      a.href = '#' + el.id;
+      a.textContent = '#';
+      a.setAttribute('aria-label', 'Link to ' + title);
+      el.append(a);
+    });
+
+    const input = document.getElementById('search');
+    const toc = document.getElementById('toc');
+    const out = document.getElementById('results');
+    input.addEventListener('input', () => {
+      const words = input.value.toLowerCase().split(/\s+/).filter(Boolean);
+      toc.hidden = words.length > 0;
+      out.hidden = !words.length;
+      out.replaceChildren();
+      if (!words.length) return;
+      const hits = index
+        .filter((i) => words.every((w) => i.text.includes(w)))
+        .sort((a, b) => b.title.toLowerCase().includes(words[0]) - a.title.toLowerCase().includes(words[0]))
+        .slice(0, 30);
+      hits.forEach((h) => {
+        const a = document.createElement('a');
+        a.href = '#' + h.id;
+        a.textContent = h.title;
+        if (h.where) {
+          const s = document.createElement('small');
+          s.textContent = h.where;
+          a.append(s);
+        }
+        out.append(a);
+      });
+      if (!hits.length) {
+        const p = document.createElement('p');
+        p.textContent = 'Nothing found. Try a command, setting or feature name.';
+        out.append(p);
+      }
+    });
+    document.addEventListener('keydown', (e) => {
+      const typing = /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName) && document.activeElement.type !== 'range';
+      if (e.key === '/' && !typing && !e.metaKey && !e.ctrlKey) {
+        e.preventDefault();
+        document.documentElement.classList.add('menu-open');
+        input.focus();
+      } else if (e.key === 'Escape') {
+        if (input.value) { input.value = ''; input.dispatchEvent(new Event('input')); }
+        closeMenu();
+      }
+    });
+  })();
+
+  // ── Mobile menu ──
+  document.getElementById('menu-toggle').addEventListener('click', (e) => {
+    const open = document.documentElement.classList.toggle('menu-open');
+    e.currentTarget.setAttribute('aria-expanded', String(open));
+  });
+  document.querySelector('.sidebar').addEventListener('click', (e) => { if (e.target.closest('a')) closeMenu(); });
+
+  // ── Highlight the current section in the sidebar ──
+  (function activeSection() {
+    const links = $$('#toc a');
+    const targets = links.map((a) => document.getElementById(a.hash.slice(1)));
+    let queued = false;
+    function update() {
+      queued = false;
+      let current = -1;
+      targets.forEach((t, i) => { if (t.getBoundingClientRect().top < 140) current = i; });
+      links.forEach((a, i) => {
+        a.classList.toggle('active', i === current);
+        if (i === current) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current');
+      });
+      const box = document.getElementById('toc'), a = links[current];
+      if (!a || !box.offsetHeight) return;
+      const r = a.getBoundingClientRect(), s = box.getBoundingClientRect();
+      if (r.top < s.top + 20 || r.bottom > s.bottom - 20) box.scrollTop += r.top - s.top - s.height / 2;
+    }
+    addEventListener('scroll', () => { if (!queued) { queued = true; setTimeout(update, 60); } }, { passive: true });
+    update();
+  })();
+
+  // ── Deep links to a table row ──
+  function showRow() {
+    const hash = decodeURIComponent(location.hash.slice(1));
+    if (!/^(cfg|row)-/.test(hash)) return;
+    let el = document.getElementById(hash);
     if (!el) {
-      // No exact value row — fall back to the closest section heading.
-      const path = hash.slice(5); // strip "#cfg-"
-      let secId = 'config';
-      if (path.startsWith('aggregator.topic_llm')) secId = 'config-topic-llm';
-      else if (path.startsWith('aggregator.motivation_llm')) secId = 'config-motivation-llm';
-      else if (path.startsWith('aggregator')) secId = 'config-aggregator';
-      else if (path.startsWith('collector')) secId = 'config-collector';
-      el = document.getElementById(secId);
-      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      const path = hash.slice(4);
+      const id = path.startsWith('aggregator.topic_llm') ? 'config-topic-llm'
+        : path.startsWith('aggregator.motivation_llm') ? 'config-motivation-llm'
+        : path.startsWith('aggregator') ? 'config-aggregator'
+        : path.startsWith('collector') ? 'config-collector' : 'config';
+      document.getElementById(id).scrollIntoView();
       return;
     }
-    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    document.querySelectorAll('tr.cfg-flash').forEach((r) => r.classList.remove('cfg-flash'));
-    // Restart the animation reliably.
+    $$('.flash').forEach((r) => r.classList.remove('flash'));
+    el.scrollIntoView({ block: 'center' });
     void el.offsetWidth;
-    el.classList.add('cfg-flash');
+    el.classList.add('flash');
   }
-
-  document.addEventListener('DOMContentLoaded', () => {
-    setupPreCopy();
-    setupInlineCopy();
-    setupSidebarActive();
-    setupConfigAnchors();
-    flashConfigRow(location.hash);
-    window.addEventListener('hashchange', () => flashConfigRow(location.hash));
-  });
+  showRow();
+  addEventListener('hashchange', showRow);
 </script>
 
 </body>
