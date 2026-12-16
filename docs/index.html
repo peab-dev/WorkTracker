@@ -932,6 +932,7 @@ wt compress --quality 60 --skip-today # tighter quality, spare today&rsquo;s fol
   <tr><th>Key</th><th>Default</th><th>Description</th></tr>
   <tr><td><code>screenshot.enabled</code></td><td><code>false</code></td><td>Capture one PNG per interval, union of active displays</td></tr>
   <tr><td><code>screenshot.interval_seconds</code></td><td><code>60</code></td><td>Capture cadence (independent of snapshot interval)</td></tr>
+  <tr><td><code>screenshot.max_idle_seconds</code></td><td><code>0</code></td><td>Pause screenshots after this long without keyboard or mouse input, e.g. <code>300</code>; <code>0</code> never pauses</td></tr>
   <tr><td><code>screenshot.dir</code></td><td><code>~/WorkTracker/data/screenshots</code></td><td>Output directory, one subfolder per day</td></tr>
   <tr><td><code>screenshot.skip_bundle_ids</code></td><td><code>[1Password, &hellip;]</code></td><td>Bundle IDs whose frontmost focus suppresses capture</td></tr>
   <tr><td><code>screenshot.skip_urls</code></td><td><code>[]</code></td><td>Glob patterns against the active browser URL (e.g. <code>"*youtube.com*"</code>) &mdash; no screenshot while it matches</td></tr>

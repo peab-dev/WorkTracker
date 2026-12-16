@@ -1397,6 +1397,18 @@ def _match_project_category(
     return None, _match_app_category(app_name, patterns)
 
 
+def _is_idle(idle: dict, max_idle_seconds: float) -> bool:
+    """True if keyboard and mouse have both been quiet for *max_idle_seconds*.
+
+    0 disables the check. An unreadable value (-1) counts as active, so a
+    failing sensor never stops screenshots."""
+    if max_idle_seconds <= 0:
+        return False
+    return min(
+        idle.get("idle_seconds_keyboard", -1), idle.get("idle_seconds_mouse", -1)
+    ) >= max_idle_seconds
+
+
 def _screenshot_skip_reason(
     active: Optional[dict],
     screenshot_cfg: dict,
@@ -1528,7 +1540,14 @@ def collect_snapshot(
         interval_s = int(screenshot_cfg.get("interval_seconds", 60))
         now = time.time()
         last = float((screenshot_state or {}).get("last_ts", 0.0))
-        if (now - last) >= interval_s and not _screen_is_locked():
+        max_idle = float(screenshot_cfg.get("max_idle_seconds") or 0)
+        # While idle, last_ts stays untouched: the first input after a break
+        # triggers a screenshot right away.
+        if (
+            (now - last) >= interval_s
+            and not _screen_is_locked()
+            and not _is_idle(collect_idle(), max_idle)
+        ):
             skip_reason = _screenshot_skip_reason(
                 active, screenshot_cfg, cfg, patterns
             )
@@ -1619,8 +1638,9 @@ def main():
     logger.info("Config: interval=%ds  data_dir=%s", interval, data_dir)
     if scr_cfg.get("enabled"):
         logger.info(
-            "Screenshots: ON  interval=%ds  dir=%s  skip_bundles=%s",
+            "Screenshots: ON  interval=%ds  max_idle=%ss  dir=%s  skip_bundles=%s",
             scr_cfg.get("interval_seconds", 60),
+            scr_cfg.get("max_idle_seconds") or "off",
             scr_dir,
             scr_cfg.get("skip_bundle_ids", []),
         )

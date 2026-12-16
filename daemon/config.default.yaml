@@ -42,6 +42,9 @@ collector:
   screenshot:
     enabled: false
     interval_seconds: 60
+    # Pause screenshots after this many seconds without keyboard or mouse
+    # input (0 = never pause). Snapshots continue.
+    max_idle_seconds: 0
     dir: ~/WorkTracker/data/screenshots
     # Bundle IDs for which screenshots must NEVER be captured
     skip_bundle_ids:
