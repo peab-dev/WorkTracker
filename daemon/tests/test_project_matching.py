@@ -93,6 +93,54 @@ class Inheritance(unittest.TestCase):
         self.assertEqual(self.claude_between("Shop", "inherited:sticky(Shop)"), "Other")
 
 
+class ProjectModel(unittest.TestCase):
+    ENTRIES = agg._expand_areas({
+        "Video": {"patterns": ["*tube*"], "kind": "activity", "topics": ["watching"]},
+        "Party": {"patterns": ["*party*"], "directories": ["party"],
+                  "areas": {"Shop": {"directories": ["shop"], "url_patterns": ["*party.shop*"]}}},
+    })
+
+    def session(self, title, url="", app="Safari"):
+        row = agg.pd.Series({"ts": agg.pd.Timestamp("2026-12-16T10:00:00+01:00"), "app_name": app,
+                             "app_window_title": title, "app_url": url})
+        return agg._new_session(row, self.ENTRIES, "Other", {}, CTX)
+
+    def test_area_rules_lead_to_parent_project(self):
+        s = self.session("Cart", "https://party.shop/cart")
+        self.assertEqual((s["project"], s["area"]), ("Party", "Shop"))
+        s = self.session(SERVER, app="Terminal")
+        self.assertEqual((s["project"], s["area"]), ("Party", "Shop"))
+
+    def test_activity_is_no_project_but_resolved(self):
+        s = self.session("Some tube clip")
+        self.assertEqual((s["project"], s["activity"]), ("Other", "Video"))
+        self.assertFalse(agg._is_unresolved(s))
+
+    def test_project_wins_over_activity_listed_first(self):
+        self.assertEqual(self.session("party trailer on tube")["project"], "Party")
+
+    def test_majority_of_tabs_decides(self):
+        other = dict(project="Other", area="", activity="", category="", _match_reason="default")
+        a, b = {**other, "project": "A"}, {**other, "project": "B"}
+        self.assertEqual(agg._choose_identity([a, b, b, other])["project"], "B")
+        self.assertEqual(agg._choose_identity([a, other, other, other])["project"], "Other")
+
+    def test_activity_topic_sets_activity(self):
+        s = {"project": "Other", "topic": "Watching"}
+        agg.assign_projects_by_topic([s], self.ENTRIES)
+        self.assertEqual((s["project"], s["activity"]), ("Other", "Video"))
+
+    def test_activity_is_not_inherited(self):
+        day = "2026-12-16T10:%02d:00+01:00"
+        ss = [{"start": day % a, "end": day % (a + 5), "project": "Other", "activity": act, "match_reason": r}
+              for a, act, r in ((0, "Video", "url_pattern"), (5, "", "default"), (10, "Video", "url_pattern"))]
+        self.assertEqual(agg.inherit_projects(ss, projects=self.ENTRIES)[1]["match_reason"], "default")
+
+    def test_rows_handle_old_session_files(self):
+        df = agg.pd.DataFrame([{"project": "Other", "duration_seconds": 60}])
+        self.assertEqual(agg._activity_rows(df)[0]["activity"], "")
+
+
 class SecondRun(unittest.TestCase):
     def test_scheduled_target(self):
         self.assertEqual(agg.scheduled_target(datetime(2026, 12, 16, 22, 0)).day, 16)

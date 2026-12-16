@@ -128,6 +128,8 @@ def _yaml_inline_entry(name: str, entry: dict) -> str:
         if vals:
             items = ", ".join(f'"{v}"' for v in vals)
             lines.append(f"    {key}: [{items}]")
+    if entry.get("kind"):
+        lines.append(f"    kind: {entry['kind']}")
     if entry.get("category"):
         lines.append(f'    category: "{entry["category"]}"')
     return "\n".join(lines)
@@ -153,6 +155,9 @@ def apply_decisions(suggestions: list[dict], states: list[int]) -> None:
             entry = {"patterns": s["patterns"], "category": s["category"]}
             if s.get("url_patterns"):
                 entry["url_patterns"] = s["url_patterns"]
+                # A public website is an activity; a local dev server may be a project
+                if not any(h in p for p in s["url_patterns"] for h in ("localhost", "127.0.0.1")):
+                    entry["kind"] = "activity"
 
             block = _yaml_inline_entry(name, entry)
             if "default_project:" in text:

@@ -58,6 +58,17 @@ _USER_PATTERNS_TEMPLATE = """\
 #     git_repos: ["myproject"]
 #     category: "Development"
 #
+# Websites and tools that are no project get `kind: activity`. A project
+# can be split into `areas:`, each with its own rules:
+#
+#   MyProject:
+#     patterns: ["*myproject*"]
+#     areas:
+#       Shop: {directories: ["myproject-shop"], url_patterns: ["*myproject.shop*"]}
+#   Streaming:
+#     url_patterns: ["*netflix.com*"]
+#     kind: activity
+#
 # You can also override `app_categories`, `tool_apps`,
 # `tool_app_url_hosts`, `tool_app_title_suffixes`, or `default_project`
 # here. Lists are unioned with the default; dicts are merged per key
@@ -291,6 +302,33 @@ def _merge_patterns(default: dict, user: dict) -> dict:
     return merged
 
 
+RULE_KEYS = ("patterns", "url_patterns", "directories", "git_repos", "git_branches",
+             "files", "file_prefixes", "commands", "calendar_patterns",
+             "clipboard_keywords", "topics")
+
+
+def _is_activity(info: "dict | None") -> bool:
+    """Entries with ``kind: activity`` (websites, tools) are not projects."""
+    return isinstance(info, dict) and info.get("kind") == "activity"
+
+
+def _expand_areas(projects: dict[str, dict]) -> dict[str, dict]:
+    """Let the rules of a project's ``areas`` count for the project itself."""
+    out = {}
+    for name, info in projects.items():
+        areas = info.get("areas") if isinstance(info, dict) else None
+        if areas:
+            info = dict(info)
+            for key in RULE_KEYS:
+                rules = list(info.get(key) or [])
+                for area in areas.values():
+                    rules += [r for r in (area or {}).get(key) or [] if r not in rules]
+                if rules:
+                    info[key] = rules
+        out[name] = info
+    return out
+
+
 def load_patterns() -> tuple[dict[str, dict], str, dict[str, list[str]], dict]:
     """Return (projects_dict, default_project, app_categories, tool_ctx).
 
@@ -336,7 +374,7 @@ def load_patterns() -> tuple[dict[str, dict], str, dict[str, list[str]], dict]:
         ),
     }
     return (
-        data.get("projects", {}),
+        _expand_areas(data.get("projects", {})),
         data.get("default_project", "Other"),
         app_categories,
         tool_ctx,
@@ -503,7 +541,51 @@ def _is_tool_app(app_name: str, url: str, tool_ctx: dict) -> bool:
     return False
 
 
+def match_area(info: dict, title: str, url: str, roots: "tuple[str, ...]" = ()) -> str:
+    """Name of the project area a window belongs to ("" if none)."""
+    title, url = _safe_str(title), _safe_str(url)
+    folder = _extract_project_folder(title, roots).lower()
+    cwd = _parse_terminal_title(title)["cwd"].lower()
+    text = _strip_project_roots(title, roots).lower()
+    for name, area in (info.get("areas") or {}).items():
+        area = area or {}
+        for d in area.get("directories") or []:
+            if any(v and fnmatch.fnmatch(v, str(d).lower()) for v in (folder, cwd)):
+                return name
+        if url and any(fnmatch.fnmatch(url.lower(), str(p).lower()) for p in area.get("url_patterns") or []):
+            return name
+        if text and any(fnmatch.fnmatch(text, str(p).lower()) for p in area.get("patterns") or []):
+            return name
+    return ""
+
+
 def match_project(
+    title: str,
+    projects: dict[str, dict],
+    default: str,
+    url: str = "",
+    app_name: str = "",
+    *args,
+    **kwargs,
+) -> tuple[str, str, str]:
+    """Match work projects first, then activities (``kind: activity``).
+
+    Returns *(entry_name, category, match_reason)*, see ``_match_entries``.
+    Activities are not tried for tool-apps: a chat titled "Crypto chart" is
+    more likely project work than visiting a crypto site.
+    """
+    work = {n: i for n, i in projects.items() if not _is_activity(i)}
+    result = _match_entries(title, work, default, url, app_name, *args, **kwargs)
+    if result[0] != default or len(work) == len(projects):
+        return result
+    if _is_tool_app(app_name, _safe_str(url), kwargs.get("tool_ctx") or {}):
+        return result
+    activities = {n: i for n, i in projects.items() if _is_activity(i)}
+    found = _match_entries(title, activities, default, url, app_name, *args, **kwargs)
+    return found if found[0] != default else result
+
+
+def _match_entries(
     title: str,
     projects: dict[str, dict],
     default: str,
@@ -727,7 +809,7 @@ def assign_projects_by_topic(
     """
     # (proj_name, category, topic_glob_lower) in project order
     rules = []
-    for proj_name, info in projects.items():
+    for proj_name, info in sorted(projects.items(), key=lambda kv: _is_activity(kv[1])):
         if not isinstance(info, dict):
             continue
         for pat in info.get("topics") or []:
@@ -744,7 +826,10 @@ def assign_projects_by_topic(
             continue
         for proj_name, category, glob in rules:
             if fnmatch.fnmatch(topic, glob):
-                s["project"] = proj_name
+                if _is_activity(projects[proj_name]):
+                    s["activity"] = proj_name
+                else:
+                    s["project"] = proj_name
                 s["category"] = category
                 # sanitize_session_for_report reads _match_reason for the
                 # persisted match_reason. Set both so stats and the raw session
@@ -911,6 +996,7 @@ def detect_sessions(df: pd.DataFrame, cfg: dict) -> list[dict]:
         app_name = _safe_str(row.get("app_name"))
         title = _safe_str(row.get("app_window_title"))
         ts = row["ts"]
+        identity = None  # matched lazily, only for rows merged into a session
 
         if current is None:
             current = _new_session(row, projects, default_project, app_categories, tool_ctx)
@@ -935,15 +1021,20 @@ def detect_sessions(df: pd.DataFrame, cfg: dict) -> list[dict]:
             current["end"] = ts
             current["_titles"].append(title)
             _accumulate_session(current, row, interval)
+            identity = _row_identity(row, projects, default_project, app_categories, tool_ctx)
         elif same_app and title_similar and time_gap < idle_threshold and not is_idle:
             # Tier 2: same app + larger gap → require title similarity
             current["end"] = ts
             current["_titles"].append(title)
             _accumulate_session(current, row, interval)
+            identity = _row_identity(row, projects, default_project, app_categories, tool_ctx)
         else:
             # Different app, long gap, or idle → split
             sessions.append(_finalize_session(current, interval, min_snapshots))
             current = _new_session(row, projects, default_project, app_categories, tool_ctx)
+
+        if identity:
+            current["_identities"].append(identity)
 
     if current is not None:
         sessions.append(_finalize_session(current, interval, min_snapshots))
@@ -999,9 +1090,10 @@ def _merge_micro_sessions(sessions: list[dict], min_snapshots: int, interval: in
     return merged
 
 
-def _new_session(row: pd.Series, projects: dict, default_project: str,
+def _row_identity(row: pd.Series, projects: dict, default_project: str,
                   app_categories: dict[str, list[str]] | None = None,
                   tool_ctx: "dict | None" = None) -> dict:
+    """What a single snapshot says about project, area and activity."""
     title = _safe_str(row.get("app_window_title"))
     url = _safe_str(row.get("app_url"))
     app_name = _safe_str(row.get("app_name"))
@@ -1027,20 +1119,71 @@ def _new_session(row: pd.Series, projects: dict, default_project: str,
         ambient_titles=ambient,
         tool_ctx=tool_ctx or {},
     )
-    app_subcat = categories.app_subcategory(app_cat, app_name, cat)
+    info = projects.get(proj) or {}
+    activity = area = ""
+    if _is_activity(info):
+        proj, activity = default_project, proj
+    elif info.get("areas"):
+        area = match_area(info, title, url, (tool_ctx or {}).get("project_roots", ()))
     return {
+        "project": proj,
+        "area": area,
+        "activity": activity,
+        "category": cat,
+        "_match_reason": reason,
+        "app_category": app_cat,
+        "app_subcategory": categories.app_subcategory(app_cat, app_name, cat),
+    }
+
+
+def _choose_identity(identities: list[dict], default_project: str = "Other",
+                     min_share: float = 1 / 3) -> dict:
+    """Pick the identity that covers most of a session.
+
+    One session can span many browser tabs, so the first tab must not decide
+    alone. The most frequent project or activity wins if it covers at least
+    *min_share* of the snapshots; otherwise the session stays unclear.
+    """
+    def key(i: dict) -> tuple[str, str]:
+        return i["project"], i["activity"]
+
+    votes = Counter(key(i) for i in identities if i["activity"] or i["project"] != default_project)
+    if votes:
+        best, n = votes.most_common(1)[0]
+        if n / len(identities) >= min_share:
+            same = [i for i in identities if key(i) == best]
+            area = Counter(i["area"] for i in same).most_common(1)[0][0]
+            return next(i for i in same if i["area"] == area)
+    unclear = [i for i in identities if key(i) == (default_project, "")]
+    if unclear:
+        return unclear[0]
+    return {**identities[0], "project": default_project, "area": "", "activity": "",
+            "category": "", "_match_reason": "mixed"}
+
+
+def _new_session(row: pd.Series, projects: dict, default_project: str,
+                  app_categories: dict[str, list[str]] | None = None,
+                  tool_ctx: "dict | None" = None) -> dict:
+    identity = _row_identity(row, projects, default_project, app_categories, tool_ctx)
+    title = _safe_str(row.get("app_window_title"))
+    url = _safe_str(row.get("app_url"))
+    app_name = _safe_str(row.get("app_name"))
+    cal_event_val = _safe_str(row.get("cal_event_title"))
+    clip_text_val = _safe_str(row.get("clip_text_sample"))
+    ambient = row.get("ambient_titles")
+    if not isinstance(ambient, (list, tuple)):
+        ambient = []
+    return {
+        **identity,
+        "_identities": [identity],
+        "_default_project": default_project,
         "start": row["ts"],
         "end": row["ts"],
         "app_name": row.get("app_name") or "",
         "app_bundle_id": row.get("app_bundle_id") or "",
-        "app_category": app_cat,
-        "app_subcategory": app_subcat,
         "_titles": [title],
         "_last_title": title,
         "_last_ts": row["ts"],
-        "project": proj,
-        "category": cat,
-        "_match_reason": reason,
         "_is_tool_app": _is_tool_app(app_name, url, tool_ctx or {}),
         "keystrokes_total": _safe_int(row.get("input_keystrokes")),
         "mouse_clicks_total": _safe_int(row.get("input_mouse_clicks_left"))
@@ -1138,6 +1281,8 @@ def _finalize_session(session: dict, interval: int, min_snapshots: int) -> dict:
     if duration < min_duration:
         duration = min_duration
 
+    session.update(_choose_identity(session["_identities"], session["_default_project"]))
+
     # Most common title
     title_counts = Counter(session["_titles"])
     window_title = title_counts.most_common(1)[0][0] if title_counts else ""
@@ -1174,6 +1319,8 @@ def _finalize_session(session: dict, interval: int, min_snapshots: int) -> dict:
         "app_subcategory": session.get("app_subcategory", ""),
         "window_title": window_title,
         "project": session["project"],
+        "area": session.get("area", ""),
+        "activity": session.get("activity", ""),
         "category": categories.canonical(session["category"]),
         "match_reason": session.get("_match_reason", ""),
         "is_tool_app": bool(session.get("_is_tool_app", False)),
@@ -1277,6 +1424,8 @@ def _is_unresolved(session: dict, default_project: str = "Other") -> bool:
     A tool-app session that already carries an inherited or content-based
     match_reason is considered resolved and will not be touched again.
     """
+    if session.get("activity"):
+        return False  # known activity without a project
     proj = session.get("project", default_project)
     if proj == default_project or str(proj).startswith("Other"):
         return True
@@ -1293,7 +1442,7 @@ def inherit_projects(sessions: list[dict],
                       default_project: str = "Other",
                       sandwich_gap_sec: float = 120.0,
                       sticky_window_sec: float = 20 * 60,
-                      sticky_ratio: float = 0.5,
+                      sticky_ratio: float = 0.75,
                       projects: "dict[str, dict] | None" = None) -> list[dict]:
     """Two-pass temporal inheritance for tool-app / Other sessions.
 
@@ -1320,6 +1469,8 @@ def inherit_projects(sessions: list[dict],
         return sessions
 
     def _is_donor(cand: dict, receiver: dict) -> bool:
+        if cand.get("activity"):
+            return False
         if projects is None or not (receiver.get("is_tool_app") or receiver.get("_is_tool_app")):
             return True
         reason = str(cand.get("match_reason", ""))
@@ -1469,6 +1620,51 @@ def aggregate_topics(sessions: list[dict], top_n: int = 12, min_sec: int = 60) -
     return items[:top_n]
 
 
+def _activity_rows(sdf: pd.DataFrame) -> list[dict]:
+    """Time without a project: known activities, then the unclear rest."""
+    if sdf.empty or "project" not in sdf.columns:
+        return []
+    rest = sdf[sdf["project"].str.startswith("Other", na=False)]
+    if rest.empty:
+        return []
+    # Session files written before activities existed have no such column
+    labels = (rest["activity"] if "activity" in rest.columns else pd.Series("", index=rest.index))
+    grouped = rest.groupby(labels.fillna(""))["duration_seconds"].agg(["sum", "count"])
+    rows = [{"activity": name, "total_seconds": r["sum"], "session_count": int(r["count"])}
+            for name, r in grouped.iterrows()]
+    return sorted(rows, key=lambda r: (r["activity"] == "", -r["total_seconds"]))
+
+
+def _area_rows(sdf: pd.DataFrame) -> dict[str, list[tuple[str, float]]]:
+    """Project → [(area, seconds)], longest first."""
+    if sdf.empty or "area" not in sdf.columns:
+        return {}
+    named = sdf[sdf["area"].fillna("") != ""]
+    out: dict[str, list[tuple[str, float]]] = {}
+    if not named.empty:
+        sums = named.groupby(["project", "area"])["duration_seconds"].sum().sort_values(ascending=False)
+        for (proj, area), sec in sums.items():
+            out.setdefault(proj, []).append((area, sec))
+    return out
+
+
+def _render_activities(rows: list[dict], total_sec: float) -> list[str]:
+    if not rows:
+        return []
+    lines = ["## Activities Without Project", "| Activity | Time | Share | Sessions |",
+             "|----------|------|--------|----------|"]
+    for r in rows:
+        lines.append(f"| {r['activity'] or '*Unclear*'} | {fmt_duration(r['total_seconds'])} "
+                     f"| {pct_str(r['total_seconds'] / max(total_sec, 1))} | {r['session_count']} |")
+    return lines + [""]
+
+
+def _top_project(sdf: pd.DataFrame) -> str:
+    """Project with the most time, ignoring time without a project."""
+    named = sdf[~sdf["project"].str.startswith("Other", na=False)]
+    return "—" if named.empty else named.groupby("project")["duration_seconds"].sum().idxmax()
+
+
 def calc_daily_stats(df: pd.DataFrame, sessions: list[dict], cfg: Optional[dict] = None) -> dict:
     """Compute all daily statistics from DataFrame and sessions."""
     stats: dict[str, Any] = {}
@@ -1546,6 +1742,8 @@ def calc_daily_stats(df: pd.DataFrame, sessions: list[dict], cfg: Optional[dict]
         stats["projects"] = proj_group.reset_index().to_dict("records")
     else:
         stats["projects"] = []
+    stats["areas"] = _area_rows(active_sdf)
+    stats["activities"] = _activity_rows(active_sdf)
 
     # --- Topic distribution (from topic-LLM) ---
     stats["topics"] = aggregate_topics(sessions, top_n=15, min_sec=60)
@@ -1790,8 +1988,7 @@ def calc_comparison(current_stats: dict, prev_sessions_path: Path) -> list[dict]
 
     # Top project
     cur_proj = current_stats.get("projects", [{}])[0].get("project", "—") if current_stats.get("projects") else "—"
-    prev_proj_group = prev_sdf.groupby("project")["duration_seconds"].sum()
-    prev_top_proj = prev_proj_group.idxmax() if not prev_proj_group.empty else "—"
+    prev_top_proj = _top_project(prev_sdf)
 
     def delta_str(cur_v: float, prev_v: float, unit: str = "", invert: bool = False) -> str:
         if prev_v == 0:
@@ -1891,7 +2088,11 @@ def render_daily_md(date: datetime, stats: dict, comparison: list[dict]) -> str:
                 f"| {p['session_count']} | {fmt_duration(p['avg_duration'])} "
                 f"| {intensity_bar(p['avg_intensity'])} |"
             )
+            for area, sec in stats.get("areas", {}).get(p["project"], []):
+                lines.append(f"| ↳ {area} | {fmt_duration(sec)} | | | | |")
         lines.append("")
+
+    lines += _render_activities(stats.get("activities", []), ov.get("total_active_seconds", 0))
 
     # --- Topics ---
     topics_list = stats.get("topics", [])
@@ -1938,7 +2139,7 @@ def render_daily_md(date: datetime, stats: dict, comparison: list[dict]) -> str:
             extra = f"{s['git_repo']}:{s.get('git_branch', '')}"
         lines.append(
             f"| {start_t} | {end_t} | {dur} | {s['app_name']} "
-            f"| {title_short} | {extra} | {s['project']} | {intensity_bar(s['intensity_score'])} |"
+            f"| {title_short} | {extra} | {s.get('activity') or s['project']} | {intensity_bar(s['intensity_score'])} |"
         )
     lines.append("")
 
@@ -2096,7 +2297,7 @@ def render_weekly_md(date: datetime, all_sessions: list[dict], daily_stats_list:
             continue
         day_total = day_sessions["duration_seconds"].sum()
         day_focus = len(day_sessions[day_sessions["duration_seconds"] > 1500])
-        top_proj = day_sessions.groupby("project")["duration_seconds"].sum().idxmax() if not day_sessions.empty else "—"
+        top_proj = _top_project(day_sessions)
         avg_int = day_sessions["intensity_score"].mean()
         lines.append(
             f"| {WEEKDAYS[dow][:2]} | {fmt_duration(day_total)} | {day_focus} "
@@ -2108,7 +2309,7 @@ def render_weekly_md(date: datetime, all_sessions: list[dict], daily_stats_list:
     lines.append("## Weekly Project Distribution")
     lines.append("| Project | Time | Share | Sessions | Avg Session |")
     lines.append("|---------|------|--------|----------|-----------|")
-    proj_group = sdf.groupby("project").agg(
+    proj_group = sdf[~sdf["project"].str.startswith("Other", na=False)].groupby("project").agg(
         total_seconds=("duration_seconds", "sum"),
         session_count=("duration_seconds", "count"),
         avg_duration=("duration_seconds", "mean"),
@@ -2120,6 +2321,7 @@ def render_weekly_md(date: datetime, all_sessions: list[dict], daily_stats_list:
             f"| {int(row['session_count'])} | {fmt_duration(row['avg_duration'])} |"
         )
     lines.append("")
+    lines += _render_activities(_activity_rows(sdf), total_sec)
 
     # --- Weekly Topics ---
     weekly_topics = aggregate_topics(all_sessions, top_n=20, min_sec=60)
@@ -2233,7 +2435,7 @@ def render_monthly_md(date: datetime, all_sessions: list[dict]) -> str:
     for week_num, wdf in sdf.groupby("iso_week"):
         w_total = wdf["duration_seconds"].sum()
         w_focus = len(wdf[wdf["duration_seconds"] > 1500])
-        w_top = wdf.groupby("project")["duration_seconds"].sum().idxmax() if not wdf.empty else "—"
+        w_top = _top_project(wdf)
         w_int = wdf["intensity_score"].mean()
         lines.append(f"| W{week_num:02d} | {fmt_duration(w_total)} | {w_focus} | {w_top} | {intensity_bar(w_int)} |")
     lines.append("")
@@ -2242,7 +2444,7 @@ def render_monthly_md(date: datetime, all_sessions: list[dict]) -> str:
     lines.append("## Monthly Project Distribution")
     lines.append("| Project | Time | Share | Sessions |")
     lines.append("|---------|------|--------|----------|")
-    proj_group = sdf.groupby("project").agg(
+    proj_group = sdf[~sdf["project"].str.startswith("Other", na=False)].groupby("project").agg(
         total_seconds=("duration_seconds", "sum"),
         session_count=("duration_seconds", "count"),
     ).sort_values("total_seconds", ascending=False)
@@ -2250,6 +2452,7 @@ def render_monthly_md(date: datetime, all_sessions: list[dict]) -> str:
         pct = row["total_seconds"] / total_sec
         lines.append(f"| {row.name} | {fmt_duration(row['total_seconds'])} | {pct_str(pct)} | {int(row['session_count'])} |")
     lines.append("")
+    lines += _render_activities(_activity_rows(sdf), total_sec)
 
     # --- Monthly Topics ---
     monthly_topics = aggregate_topics(all_sessions, top_n=25, min_sec=60)
@@ -2555,7 +2758,8 @@ def run_daily(date: datetime, progress: "Progress | None" = None) -> None:
 
 def suggest_patterns(sessions: list[dict], date: datetime) -> None:
     """Analyze unmatched sessions and write suggestions to learned_patterns.yaml."""
-    sonstiges = [s for s in sessions if s.get("project", "").startswith("Other")]
+    sonstiges = [s for s in sessions
+                 if s.get("project", "").startswith("Other") and not s.get("activity")]
     if not sonstiges:
         log.info("No unmatched sessions — no suggestions needed.")
         return
