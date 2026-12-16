@@ -13,7 +13,7 @@ WorkTracker records what you do on your Mac every few seconds and turns it into 
 
 [Documentation](https://peab.at/work-tracker/docs/index.html) | [Quick start](#quick-start) | [Privacy](#privacy) | [Releases](https://github.com/peab-dev/WorkTracker/releases)
 
-![Version 0.3.2](https://img.shields.io/badge/version-0.3.2-d4f500)
+![Version 0.4.0](https://img.shields.io/badge/version-0.4.0-d4f500)
 ![Public beta](https://img.shields.io/badge/status-public%20beta-4fc3d8)
 ![macOS](https://img.shields.io/badge/platform-macOS-5c707c)
 [![MIT License](https://img.shields.io/badge/license-MIT-5c707c)](LICENSE)
